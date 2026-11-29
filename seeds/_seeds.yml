@@ -33,6 +33,29 @@ seeds:
           arguments:
             combination_of_columns: [set_num, cost]
 
+  - name: seed_shop_odds
+    description: >
+      The chance that a shop slot is drawn from each odds tier (1- to 5-cost),
+      by player level, per set. Set 19 kept Set 18's odds.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [set_num, level, shop_tier]
+
+  - name: seed_leveling_schedules
+    description: >
+      A standard leveling schedule per leveling pattern: the round
+      (reached_at, a round label) by which a board on that pattern has
+      reached each level. Used to place a board's free shops by level, since
+      match data only records the level a board ended at. Drafted from the
+      Set 18 leveling guide (resources/tft_gameplay_resources.md); a pattern's
+      levels after its roll level assume the board stabilized and kept
+      leveling.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [set_num, leveling_pattern, level]
+
   - name: seed_round_schedule
     description: >
       One row per round of a set's game, keyed by the sequential round number

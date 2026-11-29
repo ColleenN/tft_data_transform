@@ -3,24 +3,31 @@
 -- The gold a board takes to reach: buying its units, plus 2 per paid shop.
 -- Each tier needs the slots board_tier_slots gives, less those the board's
 -- free shops (board_natural_shops) already showed. The paid shops are the
--- cheapest spread over levels var('min_roll_level') to the board's own level
--- that covers what's left (shop_spread), so the roll level isn't assumed.
--- Computed for each tier's mean, 50th and 80th percentile slots. A percentile
+-- cheapest spread (shop_spread) that covers what's left over levels from the
+-- board's target level (board_leveling: where it rolls until it hits its main
+-- units) to its own level. Computed for each tier's mean, 50th and 80th
+-- percentile slots. The *_free_mean columns drop the target level as a floor
+-- (down to var('min_roll_level')), to find boards for which the usual flow
+-- isn't the cheapest. A percentile
 -- applies tier by tier, so the whole board is somewhat less likely than that
 -- to be hit. NULL when the shop can't supply the board.
 
 {% set targets = ['mean', 'p50', 'p80'] %}
 {% set roll_cost = 2 %}
 
+-- shop_spread reads odds by position: levels 1 to 10, tiers 1 to 5 within each.
 WITH odds AS (
-    SELECT set_num, ARRAY_AGG(odds ORDER BY level, shop_tier) AS odds
-    FROM {{ ref('seed_shop_odds') }}
-    GROUP BY set_num
+    SELECT sets.set_num, ARRAY_AGG(IFNULL(seed.odds, 0) ORDER BY level, shop_tier) AS odds
+    FROM            (SELECT DISTINCT set_num FROM {{ ref('seed_shop_odds') }}) AS sets
+        CROSS JOIN  UNNEST(GENERATE_ARRAY(1, 10)) AS level
+        CROSS JOIN  UNNEST(GENERATE_ARRAY(1, 5)) AS shop_tier
+        LEFT JOIN   {{ ref('seed_shop_odds') }} AS seed USING (set_num, level, shop_tier)
+    GROUP BY sets.set_num
 ),
 
 boards AS (
-    SELECT match_id, puuid, tft_set_number AS set_num, level
-    FROM {{ ref('seed_annotated_boards') }}
+    SELECT match_id, puuid, set_num, level, target_level
+    FROM {{ ref('board_leveling') }}
 ),
 
 natural_slots AS (
@@ -64,27 +71,33 @@ unit_gold AS (
 
 spreads AS (
     SELECT
-        needs.match_id, needs.puuid, boards.level,
+        needs.match_id, needs.puuid, boards.level, boards.target_level,
         {%- for target in targets %}
         IF(needs.impossible_{{ target }}, NULL, {{ shop_spread_function() }}(
-            needs.need_{{ target }}, odds.odds,
-            LEAST({{ var('min_roll_level', 4) }}, boards.level), boards.level
-        )) AS spread_{{ target }}{{ "," if not loop.last }}
+            needs.need_{{ target }}, odds.odds, LEAST(boards.target_level, boards.level), boards.level
+        )) AS spread_{{ target }},
         {%- endfor %}
+        IF(needs.impossible_mean, NULL, {{ shop_spread_function() }}(
+            needs.need_mean, odds.odds, LEAST({{ var('min_roll_level', 4) }}, boards.level), boards.level
+        )) AS spread_free_mean
     FROM            needs
         INNER JOIN  boards USING (match_id, puuid)
         INNER JOIN  odds USING (set_num)
 )
 
 SELECT
-    spreads.match_id, spreads.puuid, spreads.level,
+    spreads.match_id, spreads.puuid, spreads.level, spreads.target_level,
     unit_gold.unit_gold,
     IFNULL(natural_shops.natural_shops, 0) AS natural_shops,
     {%- for target in targets %}
     spreads.spread_{{ target }}.shops AS paid_shops_{{ target }},
     spreads.spread_{{ target }}.shops_by_level AS paid_shops_by_level_{{ target }},
-    unit_gold.unit_gold + {{ roll_cost }} * spreads.spread_{{ target }}.shops AS gold_{{ target }}{{ "," if not loop.last }}
+    unit_gold.unit_gold + {{ roll_cost }} * spreads.spread_{{ target }}.shops AS gold_{{ target }},
     {%- endfor %}
+    spreads.spread_free_mean.shops AS paid_shops_free_mean,
+    spreads.spread_free_mean.shops_by_level AS paid_shops_by_level_free_mean,
+    unit_gold.unit_gold + {{ roll_cost }} * spreads.spread_free_mean.shops AS gold_free_mean,
+    {{ roll_cost }} * (spreads.spread_mean.shops - spreads.spread_free_mean.shops) AS gold_saved_free_mean
 FROM            spreads
     INNER JOIN  unit_gold USING (match_id, puuid)
     LEFT JOIN   natural_shops USING (match_id, puuid)

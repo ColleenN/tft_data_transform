@@ -33,6 +33,18 @@ models:
           arguments:
             expression: "slots_p50 <= slots_p80"
 
+  - name: board_leveling
+    description: >
+      Each board's leveling schedule (seed_leveling_schedules): its leveling
+      pattern's, or var('natural_shops_default_pattern')'s (fast_8) when the
+      pattern has none (recorded before stage 4, no carry, unclassified), and
+      that schedule's target level, where the board does its main rolling
+      until it hits its main units.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [match_id, puuid]
+
   - name: board_natural_shops
     description: >
       The free shops a board saw at each level: one at the start of every
@@ -55,10 +67,13 @@ models:
       The gold a board takes to reach: unit_gold to buy its units, plus 2 per
       paid shop. Each tier needs the slots board_tier_slots gives, less those
       the board's free shops (board_natural_shops) showed; the paid shops are
-      the cheapest spread over levels var('min_roll_level') (4, or the board's
-      level if lower) to the board's level that covers the rest, found by a
-      small linear program (macros/shop_spread_function.sql), so the level
-      rolled at isn't assumed. paid_shops_by_level_* has the shops at levels 1
+      the cheapest spread over levels from the board's target level
+      (board_leveling) to its own level that covers the rest, found by a
+      small linear program (macros/shop_spread_function.sql). The *_free_mean
+      columns lower that floor to var('min_roll_level') (4), and
+      gold_saved_free_mean is what that would save: boards where it's
+      positive are ones for which the usual flow (rolling at the target
+      level) isn't the cheapest. paid_shops_by_level_* has the shops at levels 1
       to 10. Computed for each tier's mean, 50th and 80th percentile slots
       (*_mean, *_p50, *_p80); a percentile applies tier by tier, so the whole
       board is somewhat less likely than that to be hit. NULL when the shop
@@ -121,20 +136,14 @@ unit_tests:
   - name: board_natural_shops_follow_the_schedule
     model: board_natural_shops
     given:
-      - input: ref('seed_annotated_boards')
+      - input: ref('board_leveling')
         rows:
-          - {match_id: PBE1_1, puuid: a, tft_set_number: 19, level: 5, last_round: 9}
+          - {match_id: PBE1_1, puuid: a, set_num: 19, level: 5, last_round: 9, schedule_pattern: reroll_6}
           # only level 4 by 2-5, so the schedule's level 5 is capped
-          - {match_id: PBE1_1, puuid: b, tft_set_number: 19, level: 4, last_round: 9}
-          # recorded before stage 4: follows the default pattern, and passive XP makes it level 3 at 1-3
-          - {match_id: PBE1_1, puuid: c, tft_set_number: 19, level: 4, last_round: 6}
-          - {match_id: PBE1_1, puuid: d, tft_set_number: 19, level: 4, last_round: 6}
-      - input: ref('board_cores')
-        rows:
-          - {match_id: PBE1_1, puuid: a, leveling_pattern: reroll_6}
-          - {match_id: PBE1_1, puuid: b, leveling_pattern: reroll_6}
-          - {match_id: PBE1_1, puuid: c, leveling_pattern: undetermined}
-          - {match_id: PBE1_1, puuid: d, leveling_pattern: fast_9}
+          - {match_id: PBE1_1, puuid: b, set_num: 19, level: 4, last_round: 9, schedule_pattern: reroll_6}
+          # passive XP makes it level 3 at 1-3, ahead of its schedule
+          - {match_id: PBE1_1, puuid: c, set_num: 19, level: 4, last_round: 6, schedule_pattern: fast_8}
+          - {match_id: PBE1_1, puuid: d, set_num: 19, level: 4, last_round: 6, schedule_pattern: fast_9}
       - input: ref('seed_leveling_schedules')
         rows:
           - {set_num: 19, leveling_pattern: reroll_6, variant: only, share: 1, level: 4, reached_at: "2-1"}
@@ -179,14 +188,37 @@ unit_tests:
         - {match_id: PBE1_1, puuid: d, level: 3, natural_shops: 2.75}
         - {match_id: PBE1_1, puuid: d, level: 4, natural_shops: 1.25}
 
-  - name: board_shop_gold_covers_what_free_shops_left
-    model: board_shop_gold
+  - name: board_leveling_falls_back_to_the_default_schedule
+    model: board_leveling
     given:
       - input: ref('seed_annotated_boards')
         rows:
-          - {match_id: PBE1_1, puuid: a, tft_set_number: 19, level: 4}
-          - {match_id: PBE1_1, puuid: b, tft_set_number: 19, level: 4}
-          - {match_id: PBE1_1, puuid: c, tft_set_number: 19, level: 4}
+          - {match_id: PBE1_1, puuid: a, tft_set_number: 19, level: 7, last_round: 30}
+          - {match_id: PBE1_1, puuid: b, tft_set_number: 19, level: 4, last_round: 10}
+      - input: ref('board_cores')
+        rows:
+          - {match_id: PBE1_1, puuid: a, leveling_pattern: reroll_6}
+          - {match_id: PBE1_1, puuid: b, leveling_pattern: undetermined}
+      - input: ref('seed_leveling_schedules')
+        rows:
+          - {set_num: 19, leveling_pattern: reroll_6, variant: level_4_at_2_1, share: 0.25, level: 4, reached_at: "2-1"}
+          - {set_num: 19, leveling_pattern: reroll_6, variant: level_4_at_2_1, share: 0.25, level: 6, reached_at: "3-2"}
+          - {set_num: 19, leveling_pattern: reroll_6, variant: passive_4, share: 0.75, level: 6, reached_at: "3-2"}
+          - {set_num: 19, leveling_pattern: fast_8, variant: passive_4, share: 1, level: 8, reached_at: "4-2"}
+    expect:
+      rows:
+        - {match_id: PBE1_1, puuid: a, set_num: 19, level: 7, last_round: 30, schedule_pattern: reroll_6, target_level: 6}
+        - {match_id: PBE1_1, puuid: b, set_num: 19, level: 4, last_round: 10, schedule_pattern: fast_8, target_level: 8}
+
+  - name: board_shop_gold_covers_what_free_shops_left
+    model: board_shop_gold
+    given:
+      - input: ref('board_leveling')
+        rows:
+          - {match_id: PBE1_1, puuid: a, set_num: 19, level: 4, target_level: 4}
+          - {match_id: PBE1_1, puuid: b, set_num: 19, level: 4, target_level: 4}
+          - {match_id: PBE1_1, puuid: c, set_num: 19, level: 4, target_level: 4}
+          - {match_id: PBE1_1, puuid: e, set_num: 19, level: 6, target_level: 6}
       - input: ref('board_tier_slots')
         rows:
           # a: 110 one-cost slots, none from free shops: 110 / (5 * 0.55) = 40 shops at level 4
@@ -195,6 +227,8 @@ unit_tests:
           - {match_id: PBE1_1, puuid: b, shop_tier: 1, slots_mean: 5, slots_p50: 5, slots_p80: 5}
           # c: the shop can't supply it
           - {match_id: PBE1_1, puuid: c, shop_tier: 1, slots_mean: null, slots_p50: null, slots_p80: null}
+          # e: 33 one-cost slots take 22 shops at its target level 6, but only 12 at level 4
+          - {match_id: PBE1_1, puuid: e, shop_tier: 1, slots_mean: 33, slots_p50: 33, slots_p80: 33}
       - input: ref('board_natural_shops')
         rows:
           - {match_id: PBE1_1, puuid: b, level: 4, natural_shops: 2}
@@ -203,15 +237,23 @@ unit_tests:
           - {set_num: 19, level: 4, shop_tier: 1, odds: 0.55}
           - {set_num: 19, level: 4, shop_tier: 2, odds: 0.30}
           - {set_num: 19, level: 4, shop_tier: 3, odds: 0.15}
-          - {set_num: 19, level: 4, shop_tier: 4, odds: 0}
-          - {set_num: 19, level: 4, shop_tier: 5, odds: 0}
+          - {set_num: 19, level: 5, shop_tier: 1, odds: 0.45}
+          - {set_num: 19, level: 5, shop_tier: 2, odds: 0.33}
+          - {set_num: 19, level: 5, shop_tier: 3, odds: 0.20}
+          - {set_num: 19, level: 5, shop_tier: 4, odds: 0.02}
+          - {set_num: 19, level: 6, shop_tier: 1, odds: 0.30}
+          - {set_num: 19, level: 6, shop_tier: 2, odds: 0.40}
+          - {set_num: 19, level: 6, shop_tier: 3, odds: 0.25}
+          - {set_num: 19, level: 6, shop_tier: 4, odds: 0.05}
       - input: ref('seed_annotated_units')
         rows:
           - {match_id: PBE1_1, puuid: a, rarity: 1, shop_gold_cost: 1, tier: 3, shop_unit: true}
           - {match_id: PBE1_1, puuid: b, rarity: 1, shop_gold_cost: 1, tier: 2, shop_unit: true}
           - {match_id: PBE1_1, puuid: c, rarity: 1, shop_gold_cost: 1, tier: 2, shop_unit: true}
+          - {match_id: PBE1_1, puuid: e, rarity: 1, shop_gold_cost: 1, tier: 2, shop_unit: true}
     expect:
       rows:
-        - {match_id: PBE1_1, puuid: a, level: 4, unit_gold: 9, natural_shops: 0, paid_shops_mean: 40, gold_mean: 89, paid_shops_p80: 40, gold_p80: 89}
-        - {match_id: PBE1_1, puuid: b, level: 4, unit_gold: 3, natural_shops: 2, paid_shops_mean: 0, gold_mean: 3, paid_shops_p80: 0, gold_p80: 3}
-        - {match_id: PBE1_1, puuid: c, level: 4, unit_gold: 3, natural_shops: 0, paid_shops_mean: null, gold_mean: null, paid_shops_p80: null, gold_p80: null}
+        - {match_id: PBE1_1, puuid: a, level: 4, target_level: 4, unit_gold: 9, natural_shops: 0, paid_shops_mean: 40, gold_mean: 89, paid_shops_p80: 40, gold_p80: 89, gold_free_mean: 89, gold_saved_free_mean: 0}
+        - {match_id: PBE1_1, puuid: b, level: 4, target_level: 4, unit_gold: 3, natural_shops: 2, paid_shops_mean: 0, gold_mean: 3, paid_shops_p80: 0, gold_p80: 3, gold_free_mean: 3, gold_saved_free_mean: 0}
+        - {match_id: PBE1_1, puuid: c, level: 4, target_level: 4, unit_gold: 3, natural_shops: 0, paid_shops_mean: null, gold_mean: null, paid_shops_p80: null, gold_p80: null, gold_free_mean: null, gold_saved_free_mean: null}
+        - {match_id: PBE1_1, puuid: e, level: 6, target_level: 6, unit_gold: 3, natural_shops: 0, paid_shops_mean: 22, gold_mean: 47, paid_shops_free_mean: 12, gold_free_mean: 27, gold_saved_free_mean: 20}

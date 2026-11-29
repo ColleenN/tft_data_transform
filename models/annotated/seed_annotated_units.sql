@@ -7,6 +7,7 @@ SELECT DISTINCT
         WHEN character_id IS NULL THEN NULL
         ELSE IFNULL(units.shop_unit, FALSE)
     END AS shop_unit,
+    units.unlockable,
     CASE
         WHEN character_id IS NULL THEN NULL
         ELSE IFNULL(units.num_board_slots, 1)

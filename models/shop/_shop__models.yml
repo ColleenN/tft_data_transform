@@ -1,0 +1,65 @@
+version: 2
+
+models:
+  - name: board_tier_copies
+    description: >
+      Per board and odds tier, the copies of each unit the board needs from
+      the shop. A unit at s stars is 3^(s-1) copies. A locked unit's first
+      copy is free, since it shows up in the next shop once unlocked, so
+      shop_copies holds each unit's copies less that, largest first, leaving
+      out units that need none; copies_total counts every copy. tier_units is
+      how many units a slot of the tier can show: the tier's open units in
+      the match's reference capture, plus the board's locked units (the only
+      unlocked units match data shows). 7-costs share the 5-cost tier.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [match_id, puuid, shop_tier]
+
+unit_tests:
+  - name: board_tier_copies_counts_copies_and_locked_units
+    model: board_tier_copies
+    given:
+      - input: ref('match_reference_snapshots')
+        rows:
+          - {match_id: PBE1_1, tft_set_number: 19, reference_source_object: a.gz}
+      - input: ref('seed_annotated_units')
+        rows:
+          # a 3-star and a 2-star 1-cost, and a locked 1-cost at 3 stars
+          - {match_id: PBE1_1, puuid: p, character_id: ZIGGS, rarity: 1, tier: 3, shop_unit: true, unlockable: false}
+          - {match_id: PBE1_1, puuid: p, character_id: LILLIA, rarity: 1, tier: 2, shop_unit: true, unlockable: false}
+          - {match_id: PBE1_1, puuid: p, character_id: KOBUKO, rarity: 1, tier: 3, shop_unit: true, unlockable: true}
+          # two 1-star copies of the same 4-cost on the board add up
+          - {match_id: PBE1_1, puuid: p, character_id: AHRI, rarity: 4, tier: 1, shop_unit: true, unlockable: false}
+          - {match_id: PBE1_1, puuid: p, character_id: AHRI, rarity: 4, tier: 1, shop_unit: true, unlockable: false}
+          # a locked 1-star needs nothing from the shop, but still widens its tier
+          - {match_id: PBE1_1, puuid: p, character_id: JINX, rarity: 4, tier: 1, shop_unit: true, unlockable: true}
+          # 7-costs are drawn in the 5-cost tier
+          - {match_id: PBE1_1, puuid: p, character_id: RAKAN, rarity: 7, tier: 1, shop_unit: true, unlockable: true}
+          # summons aren't bought
+          - {match_id: PBE1_1, puuid: p, character_id: GOLEM, rarity: 1, tier: 1, shop_unit: false, unlockable: false}
+          # captures loaded before the unlock columns count as open
+          - {match_id: PBE1_1, puuid: q, character_id: ZIGGS, rarity: 1, tier: 2, shop_unit: true, unlockable: null}
+      - input: ref('set_units')
+        rows:
+          - {source_object: a.gz, set_num: 19, api_name: ZIGGS, cost: 1, shop_unit: true, unlockable: false}
+          - {source_object: a.gz, set_num: 19, api_name: LILLIA, cost: 1, shop_unit: true, unlockable: false}
+          - {source_object: a.gz, set_num: 19, api_name: KOBUKO, cost: 1, shop_unit: true, unlockable: true}
+          - {source_object: a.gz, set_num: 19, api_name: GOLEM, cost: 1, shop_unit: false, unlockable: false}
+          - {source_object: a.gz, set_num: 19, api_name: AHRI, cost: 4, shop_unit: true, unlockable: false}
+          - {source_object: a.gz, set_num: 19, api_name: JINX, cost: 4, shop_unit: true, unlockable: true}
+          - {source_object: a.gz, set_num: 19, api_name: MUNDO, cost: 5, shop_unit: true, unlockable: false}
+          - {source_object: a.gz, set_num: 19, api_name: RAKAN, cost: 7, shop_unit: true, unlockable: true}
+          - {source_object: b.gz, set_num: 19, api_name: NEEKO, cost: 1, shop_unit: true, unlockable: false}
+      - input: ref('seed_shop_pools')
+        rows:
+          - {set_num: 19, cost: 1, shop_tier: 1, pool_size: 30}
+          - {set_num: 19, cost: 4, shop_tier: 4, pool_size: 10}
+          - {set_num: 19, cost: 5, shop_tier: 5, pool_size: 9}
+          - {set_num: 19, cost: 7, shop_tier: 5, pool_size: 9}
+    expect:
+      rows:
+        - {match_id: PBE1_1, puuid: p, shop_tier: 1, pool_size: 30, tier_units: 3, units: 3, locked_units: 1, copies_total: 21, shop_copies_key: "[9,8,3]"}
+        - {match_id: PBE1_1, puuid: p, shop_tier: 4, pool_size: 10, tier_units: 2, units: 2, locked_units: 1, copies_total: 3, shop_copies_key: "[2]"}
+        - {match_id: PBE1_1, puuid: p, shop_tier: 5, pool_size: 9, tier_units: 2, units: 1, locked_units: 1, copies_total: 1, shop_copies_key: "[]"}
+        - {match_id: PBE1_1, puuid: q, shop_tier: 1, pool_size: 30, tier_units: 2, units: 1, locked_units: 0, copies_total: 3, shop_copies_key: "[3]"}

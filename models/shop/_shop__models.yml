@@ -46,6 +46,26 @@ models:
           arguments:
             combination_of_columns: [match_id, puuid, level]
 
+  - name: board_shop_gold
+    description: >
+      The gold a board takes to reach: unit_gold to buy its units, plus 2 per
+      paid shop. Each tier needs the slots board_tier_slots gives, less those
+      the board's free shops (board_natural_shops) showed; the paid shops are
+      the cheapest spread over levels var('min_roll_level') (4, or the board's
+      level if lower) to the board's level that covers the rest, found by a
+      small linear program (macros/shop_spread_function.sql), so the level
+      rolled at isn't assumed. paid_shops_by_level_* has the shops at levels 1
+      to 10. Computed for each tier's mean, 50th and 80th percentile slots
+      (*_mean, *_p50, *_p80); a percentile applies tier by tier, so the whole
+      board is somewhat less likely than that to be hit. NULL when the shop
+      can't supply the board: a unit needs more copies than its pool, or a
+      tier can't be rolled at the board's levels. Leveling costs aren't
+      included.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [match_id, puuid]
+
 unit_tests:
   - name: board_tier_copies_counts_copies_and_locked_units
     model: board_tier_copies
@@ -138,3 +158,40 @@ unit_tests:
         - {match_id: PBE1_1, puuid: b, level: 4, natural_shops: 4}
         - {match_id: PBE1_1, puuid: c, level: 2, natural_shops: 2}
         - {match_id: PBE1_1, puuid: c, level: 3, natural_shops: 1}
+
+  - name: board_shop_gold_covers_what_free_shops_left
+    model: board_shop_gold
+    given:
+      - input: ref('seed_annotated_boards')
+        rows:
+          - {match_id: PBE1_1, puuid: a, tft_set_number: 19, level: 4}
+          - {match_id: PBE1_1, puuid: b, tft_set_number: 19, level: 4}
+          - {match_id: PBE1_1, puuid: c, tft_set_number: 19, level: 4}
+      - input: ref('board_tier_slots')
+        rows:
+          # a: 110 one-cost slots, none from free shops: 110 / (5 * 0.55) = 40 shops at level 4
+          - {match_id: PBE1_1, puuid: a, shop_tier: 1, slots_mean: 110, slots_p50: 110, slots_p80: 110}
+          # b: 2 free level-4 shops show 5.5 one-cost slots, covering all 5 it needs
+          - {match_id: PBE1_1, puuid: b, shop_tier: 1, slots_mean: 5, slots_p50: 5, slots_p80: 5}
+          # c: the shop can't supply it
+          - {match_id: PBE1_1, puuid: c, shop_tier: 1, slots_mean: null, slots_p50: null, slots_p80: null}
+      - input: ref('board_natural_shops')
+        rows:
+          - {match_id: PBE1_1, puuid: b, level: 4, natural_shops: 2}
+      - input: ref('seed_shop_odds')
+        rows:
+          - {set_num: 19, level: 4, shop_tier: 1, odds: 0.55}
+          - {set_num: 19, level: 4, shop_tier: 2, odds: 0.30}
+          - {set_num: 19, level: 4, shop_tier: 3, odds: 0.15}
+          - {set_num: 19, level: 4, shop_tier: 4, odds: 0}
+          - {set_num: 19, level: 4, shop_tier: 5, odds: 0}
+      - input: ref('seed_annotated_units')
+        rows:
+          - {match_id: PBE1_1, puuid: a, rarity: 1, shop_gold_cost: 1, tier: 3, shop_unit: true}
+          - {match_id: PBE1_1, puuid: b, rarity: 1, shop_gold_cost: 1, tier: 2, shop_unit: true}
+          - {match_id: PBE1_1, puuid: c, rarity: 1, shop_gold_cost: 1, tier: 2, shop_unit: true}
+    expect:
+      rows:
+        - {match_id: PBE1_1, puuid: a, level: 4, unit_gold: 9, natural_shops: 0, paid_shops_mean: 40, gold_mean: 89, paid_shops_p80: 40, gold_p80: 89}
+        - {match_id: PBE1_1, puuid: b, level: 4, unit_gold: 3, natural_shops: 2, paid_shops_mean: 0, gold_mean: 3, paid_shops_p80: 0, gold_p80: 3}
+        - {match_id: PBE1_1, puuid: c, level: 4, unit_gold: 3, natural_shops: 0, paid_shops_mean: null, gold_mean: null, paid_shops_p80: null, gold_p80: null}

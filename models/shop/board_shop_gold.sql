@@ -1,0 +1,90 @@
+{{ config(pre_hook="{{ create_shop_spread_function() }}") }}
+
+-- The gold a board takes to reach: buying its units, plus 2 per paid shop.
+-- Each tier needs the slots board_tier_slots gives, less those the board's
+-- free shops (board_natural_shops) already showed. The paid shops are the
+-- cheapest spread over levels var('min_roll_level') to the board's own level
+-- that covers what's left (shop_spread), so the roll level isn't assumed.
+-- Computed for each tier's mean, 50th and 80th percentile slots. A percentile
+-- applies tier by tier, so the whole board is somewhat less likely than that
+-- to be hit. NULL when the shop can't supply the board.
+
+{% set targets = ['mean', 'p50', 'p80'] %}
+{% set roll_cost = 2 %}
+
+WITH odds AS (
+    SELECT set_num, ARRAY_AGG(odds ORDER BY level, shop_tier) AS odds
+    FROM {{ ref('seed_shop_odds') }}
+    GROUP BY set_num
+),
+
+boards AS (
+    SELECT match_id, puuid, tft_set_number AS set_num, level
+    FROM {{ ref('seed_annotated_boards') }}
+),
+
+natural_slots AS (
+    SELECT shops.match_id, shops.puuid, odds.shop_tier, SUM(shops.natural_shops * 5 * odds.odds) AS slots
+    FROM            {{ ref('board_natural_shops') }} AS shops
+        INNER JOIN  boards USING (match_id, puuid)
+        INNER JOIN  {{ ref('seed_shop_odds') }} AS odds
+            ON odds.set_num = boards.set_num AND odds.level = shops.level
+    GROUP BY shops.match_id, shops.puuid, odds.shop_tier
+),
+
+natural_shops AS (
+    SELECT match_id, puuid, SUM(natural_shops) AS natural_shops
+    FROM {{ ref('board_natural_shops') }}
+    GROUP BY match_id, puuid
+),
+
+-- One requirement per tier 1 to 5, as shop_spread takes them.
+needs AS (
+    SELECT
+        slots.match_id, slots.puuid,
+        {%- for target in targets %}
+        LOGICAL_OR(slots.slots_{{ target }} IS NULL) AS impossible_{{ target }},
+        [
+            {%- for tier in range(1, 6) %}
+            IFNULL(MAX(IF(slots.shop_tier = {{ tier }}, GREATEST(slots.slots_{{ target }} - IFNULL(natural_slots.slots, 0), 0), NULL)), 0){{ "," if not loop.last }}
+            {%- endfor %}
+        ] AS need_{{ target }}{{ "," if not loop.last }}
+        {%- endfor %}
+    FROM            {{ ref('board_tier_slots') }} AS slots
+        LEFT JOIN   natural_slots USING (match_id, puuid, shop_tier)
+    GROUP BY slots.match_id, slots.puuid
+),
+
+unit_gold AS (
+    SELECT match_id, puuid, SUM(IFNULL(shop_gold_cost, rarity) * CAST(POWER(3, tier - 1) AS INT64)) AS unit_gold
+    FROM {{ ref('seed_annotated_units') }}
+    WHERE shop_unit
+    GROUP BY match_id, puuid
+),
+
+spreads AS (
+    SELECT
+        needs.match_id, needs.puuid, boards.level,
+        {%- for target in targets %}
+        IF(needs.impossible_{{ target }}, NULL, {{ shop_spread_function() }}(
+            needs.need_{{ target }}, odds.odds,
+            LEAST({{ var('min_roll_level', 4) }}, boards.level), boards.level
+        )) AS spread_{{ target }}{{ "," if not loop.last }}
+        {%- endfor %}
+    FROM            needs
+        INNER JOIN  boards USING (match_id, puuid)
+        INNER JOIN  odds USING (set_num)
+)
+
+SELECT
+    spreads.match_id, spreads.puuid, spreads.level,
+    unit_gold.unit_gold,
+    IFNULL(natural_shops.natural_shops, 0) AS natural_shops,
+    {%- for target in targets %}
+    spreads.spread_{{ target }}.shops AS paid_shops_{{ target }},
+    spreads.spread_{{ target }}.shops_by_level AS paid_shops_by_level_{{ target }},
+    unit_gold.unit_gold + {{ roll_cost }} * spreads.spread_{{ target }}.shops AS gold_{{ target }}{{ "," if not loop.last }}
+    {%- endfor %}
+FROM            spreads
+    INNER JOIN  unit_gold USING (match_id, puuid)
+    LEFT JOIN   natural_shops USING (match_id, puuid)

@@ -39,7 +39,10 @@ models:
       round but carousels, from 1-2 through last_round, at the level its
       leveling pattern's schedule (seed_leveling_schedules) puts it at that
       round, or the level passive XP alone reaches by then if that's higher,
-      capped at the board's own level. Boards whose pattern has no
+      capped at the board's own level. Schedules stop at the pattern's target
+      level, so free shops after it count there: when a board levels past
+      it depends on how soon it hits its main units, which match data
+      doesn't show. Boards whose pattern has no
       schedule (recorded before stage 4, no carry, unclassified) follow
       var('natural_shops_default_pattern') (fast_8).
     data_tests:

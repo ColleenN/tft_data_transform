@@ -3,7 +3,9 @@
 -- level at each round comes from the board's leveling pattern's schedule
 -- (seed_leveling_schedules), but never below what passive XP alone reaches
 -- by then (XP from the rounds before it), and capped at the board's own
--- level, since match data only records where it ended. A pattern's schedule
+-- level, since match data only records where it ended. Schedules stop at the
+-- pattern's target level, where a board stays until it hits its main units,
+-- so its later free shops are counted there (or wherever passive XP takes it). A pattern's schedule
 -- variants are weighted by their share of boards, so natural_shops can be
 -- fractional. Boards with no scheduled pattern (recorded before stage 4, no
 -- carry, unclassified) follow var('natural_shops_default_pattern')'s schedule.

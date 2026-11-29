@@ -7,8 +7,7 @@
 -- pattern's target level, where a board stays until it hits its main units,
 -- so its later free shops are counted there (or wherever passive XP takes it). A pattern's schedule
 -- variants are weighted by their share of boards, so natural_shops can be
--- fractional. Boards with no scheduled pattern (recorded before stage 4, no
--- carry, unclassified) follow var('natural_shops_default_pattern')'s schedule.
+-- fractional. Each board's schedule comes from board_leveling.
 
 WITH schedule AS (
     SELECT
@@ -40,15 +39,8 @@ passive_levels AS (
 ),
 
 boards AS (
-    SELECT
-        boards.match_id, boards.puuid, boards.tft_set_number AS set_num, boards.level, boards.last_round,
-        IF(
-            cores.leveling_pattern IN (SELECT DISTINCT leveling_pattern FROM variants),
-            cores.leveling_pattern,
-            '{{ var("natural_shops_default_pattern", "fast_8") }}'
-        ) AS schedule_pattern
-    FROM            {{ ref('seed_annotated_boards') }} AS boards
-        LEFT JOIN   {{ ref('board_cores') }} AS cores USING (match_id, puuid)
+    SELECT match_id, puuid, set_num, level, last_round, schedule_pattern
+    FROM {{ ref('board_leveling') }}
 ),
 
 board_rounds AS (

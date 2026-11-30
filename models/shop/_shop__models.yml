@@ -33,6 +33,17 @@ models:
           arguments:
             expression: "slots_p50 <= slots_p80"
 
+  - name: round_passive_levels
+    description: >
+      Per set and round, the level and gold a player has from passive income
+      alone at the start of the round: XP from the rounds before it (so level
+      2 at 1-2 and 3 at 1-3), and gold through the round itself. Interest and
+      streak gold aren't included.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [set_num, round_num]
+
   - name: board_leveling
     description: >
       Each board's leveling schedule (seed_leveling_schedules): its leveling
@@ -73,7 +84,11 @@ models:
       columns lower that floor to var('min_roll_level') (4), and
       gold_saved_free_mean is what that would save: boards where it's
       positive are ones for which the usual flow (rolling at the target
-      level) isn't the cheapest. paid_shops_by_level_* has the shops at levels 1
+      level) isn't the cheapest. Below the target level gold is short, so
+      shops there are capped: 2 * (shops at levels up to L) can't exceed the
+      passive gold earned before passive XP pushes a board past L
+      (round_passive_levels). The cap leaves out gold spent on units by then,
+      and interest and streak gold, so it's rough in both directions. paid_shops_by_level_* has the shops at levels 1
       to 10. Computed for each tier's mean, 50th and 80th percentile slots
       (*_mean, *_p50, *_p80); a percentile applies tier by tier, so the whole
       board is somewhat less likely than that to be hit. NULL when the shop
@@ -152,23 +167,28 @@ unit_tests:
           # a quarter of fast_9 boards level to 4 at 2-1; the rest wait for passive XP (4 at 2-2)
           - {set_num: 19, leveling_pattern: fast_9, variant: level_4_at_2_1, share: 0.25, level: 4, reached_at: "2-1"}
           - {set_num: 19, leveling_pattern: fast_9, variant: passive_4, share: 0.75, level: 5, reached_at: "2-5"}
-      - input: ref('seed_level_costs')
+      - input: ref('round_passive_levels')
         rows:
-          - {set_num: 19, level: 2, cumulative_level_cost: 0}
-          - {set_num: 19, level: 3, cumulative_level_cost: 2}
-          - {set_num: 19, level: 4, cumulative_level_cost: 8}
-          - {set_num: 19, level: 5, cumulative_level_cost: 18}
+          - {set_num: 19, round_num: 1, level: 2}
+          - {set_num: 19, round_num: 2, level: 2}
+          - {set_num: 19, round_num: 3, level: 3}
+          - {set_num: 19, round_num: 4, level: 3}
+          - {set_num: 19, round_num: 5, level: 3}
+          - {set_num: 19, round_num: 6, level: 4}
+          - {set_num: 19, round_num: 7, level: 4}
+          - {set_num: 19, round_num: 8, level: 4}
+          - {set_num: 19, round_num: 9, level: 4}
       - input: ref('seed_round_schedule')
         rows:
-          - {set_num: 19, round_num: 1, round_label: "1-1", round_type: pve, passive_xp: 0}
-          - {set_num: 19, round_num: 2, round_label: "1-2", round_type: pve, passive_xp: 2}
-          - {set_num: 19, round_num: 3, round_label: "1-3", round_type: pve, passive_xp: 2}
-          - {set_num: 19, round_num: 4, round_label: "1-4", round_type: pve, passive_xp: 2}
-          - {set_num: 19, round_num: 5, round_label: "2-1", round_type: pvp, passive_xp: 2}
-          - {set_num: 19, round_num: 6, round_label: "2-2", round_type: pvp, passive_xp: 2}
-          - {set_num: 19, round_num: 7, round_label: "2-3", round_type: pvp, passive_xp: 2}
-          - {set_num: 19, round_num: 8, round_label: "2-4", round_type: carousel, passive_xp: 2}
-          - {set_num: 19, round_num: 9, round_label: "2-5", round_type: pvp, passive_xp: 2}
+          - {set_num: 19, round_num: 1, round_label: "1-1", round_type: pve}
+          - {set_num: 19, round_num: 2, round_label: "1-2", round_type: pve}
+          - {set_num: 19, round_num: 3, round_label: "1-3", round_type: pve}
+          - {set_num: 19, round_num: 4, round_label: "1-4", round_type: pve}
+          - {set_num: 19, round_num: 5, round_label: "2-1", round_type: pvp}
+          - {set_num: 19, round_num: 6, round_label: "2-2", round_type: pvp}
+          - {set_num: 19, round_num: 7, round_label: "2-3", round_type: pvp}
+          - {set_num: 19, round_num: 8, round_label: "2-4", round_type: carousel}
+          - {set_num: 19, round_num: 9, round_label: "2-5", round_type: pvp}
     expect:
       rows:
         # 1-2 at level 2; 1-3 and 1-4 at 3; 2-1 to 2-3 at 4 (no shop at the 2-4 carousel); 2-5 at 5
@@ -227,11 +247,17 @@ unit_tests:
           - {match_id: PBE1_1, puuid: b, shop_tier: 1, slots_mean: 5, slots_p50: 5, slots_p80: 5}
           # c: the shop can't supply it
           - {match_id: PBE1_1, puuid: c, shop_tier: 1, slots_mean: null, slots_p50: null, slots_p80: null}
-          # e: 33 one-cost slots take 22 shops at its target level 6, but only 12 at level 4
+          # e: 33 one-cost slots take 22 shops at its target level 6. At level 4 it would take 12,
+          # but 12 gold by then only pays for 6; the other 16.5 slots take 11 shops at level 6
           - {match_id: PBE1_1, puuid: e, shop_tier: 1, slots_mean: 33, slots_p50: 33, slots_p80: 33}
       - input: ref('board_natural_shops')
         rows:
           - {match_id: PBE1_1, puuid: b, level: 4, natural_shops: 2}
+      - input: ref('round_passive_levels')
+        rows:
+          - {set_num: 19, round_num: 1, level: 2, passive_gold: 0}
+          - {set_num: 19, round_num: 2, level: 4, passive_gold: 12}
+          - {set_num: 19, round_num: 3, level: 6, passive_gold: 50}
       - input: ref('seed_shop_odds')
         rows:
           - {set_num: 19, level: 4, shop_tier: 1, odds: 0.55}
@@ -256,4 +282,26 @@ unit_tests:
         - {match_id: PBE1_1, puuid: a, level: 4, target_level: 4, unit_gold: 9, natural_shops: 0, paid_shops_mean: 40, gold_mean: 89, paid_shops_p80: 40, gold_p80: 89, gold_free_mean: 89, gold_saved_free_mean: 0}
         - {match_id: PBE1_1, puuid: b, level: 4, target_level: 4, unit_gold: 3, natural_shops: 2, paid_shops_mean: 0, gold_mean: 3, paid_shops_p80: 0, gold_p80: 3, gold_free_mean: 3, gold_saved_free_mean: 0}
         - {match_id: PBE1_1, puuid: c, level: 4, target_level: 4, unit_gold: 3, natural_shops: 0, paid_shops_mean: null, gold_mean: null, paid_shops_p80: null, gold_p80: null, gold_free_mean: null, gold_saved_free_mean: null}
-        - {match_id: PBE1_1, puuid: e, level: 6, target_level: 6, unit_gold: 3, natural_shops: 0, paid_shops_mean: 22, gold_mean: 47, paid_shops_free_mean: 12, gold_free_mean: 27, gold_saved_free_mean: 20}
+        - {match_id: PBE1_1, puuid: e, level: 6, target_level: 6, unit_gold: 3, natural_shops: 0, paid_shops_mean: 22, gold_mean: 47, paid_shops_free_mean: 17, gold_free_mean: 37, gold_saved_free_mean: 10}
+
+  - name: round_passive_levels_count_income_before_each_round
+    model: round_passive_levels
+    given:
+      - input: ref('seed_round_schedule')
+        rows:
+          - {set_num: 19, round_num: 1, round_label: "1-1", passive_gold: 0, passive_xp: 0}
+          - {set_num: 19, round_num: 2, round_label: "1-2", passive_gold: 2, passive_xp: 2}
+          - {set_num: 19, round_num: 3, round_label: "1-3", passive_gold: 2, passive_xp: 2}
+          - {set_num: 19, round_num: 4, round_label: "1-4", passive_gold: 3, passive_xp: 2}
+      - input: ref('seed_level_costs')
+        rows:
+          - {set_num: 19, level: 1, cumulative_level_cost: 0}
+          - {set_num: 19, level: 2, cumulative_level_cost: 0}
+          - {set_num: 19, level: 3, cumulative_level_cost: 2}
+          - {set_num: 19, level: 4, cumulative_level_cost: 8}
+    expect:
+      rows:
+        - {set_num: 19, round_num: 1, round_label: "1-1", passive_gold: 0, level: 2}
+        - {set_num: 19, round_num: 2, round_label: "1-2", passive_gold: 2, level: 2}
+        - {set_num: 19, round_num: 3, round_label: "1-3", passive_gold: 4, level: 3}
+        - {set_num: 19, round_num: 4, round_label: "1-4", passive_gold: 7, level: 3}

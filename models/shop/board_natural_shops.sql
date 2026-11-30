@@ -24,18 +24,8 @@ variants AS (
 ),
 
 passive_levels AS (
-    SELECT xp.set_num, xp.round_num, MAX(costs.level) AS level
-    FROM (
-        SELECT
-            set_num, round_num,
-            IFNULL(SUM(passive_xp) OVER (
-                PARTITION BY set_num ORDER BY round_num ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING
-            ), 0) AS passive_xp
-        FROM {{ ref('seed_round_schedule') }}
-    ) AS xp
-        INNER JOIN {{ ref('seed_level_costs') }} AS costs
-            ON costs.set_num = xp.set_num AND costs.cumulative_level_cost <= xp.passive_xp
-    GROUP BY xp.set_num, xp.round_num
+    SELECT set_num, round_num, level
+    FROM {{ ref('round_passive_levels') }}
 ),
 
 boards AS (

@@ -13,7 +13,8 @@ models:
       data doesn't record augments, so boards whose 4-stars all have that
       trait, innately or from an emblem, are marked upgrade_augment, and
       board_shop_gold leaves them out entirely. That takes two or more
-      4-stars, or one costing var('upgrade_augment_min_cost') (3) or more.
+      different 4-star units (two copies of one don't count), or a 4-star
+      costing var('upgrade_augment_min_cost') (3) or more.
 
   - name: board_tier_copies
     description: >
@@ -155,6 +156,9 @@ unit_tests:
           - {match_id: PBE1_1, puuid: r, character_id: JINX, unit_instance_index: 1, rarity: 4, tier: 2, shop_unit: true, unlockable: false}
           # one cheap K/DA 4-star is more likely a unit augment
           - {match_id: PBE1_1, puuid: s, character_id: LILLIA, unit_instance_index: 1, rarity: 1, tier: 4, shop_unit: true, unlockable: false}
+          # and two copies of the same one still count as one
+          - {match_id: PBE1_1, puuid: u, character_id: LILLIA, unit_instance_index: 1, rarity: 1, tier: 4, shop_unit: true, unlockable: false}
+          - {match_id: PBE1_1, puuid: u, character_id: LILLIA, unit_instance_index: 2, rarity: 1, tier: 4, shop_unit: true, unlockable: false}
           # but one costing 3 or more is the upgrade augment
           - {match_id: PBE1_1, puuid: t, character_id: EVELYNN, unit_instance_index: 1, rarity: 3, tier: 4, shop_unit: true, unlockable: false}
           # summons are left out
@@ -166,6 +170,7 @@ unit_tests:
           - {match_id: PBE1_1, puuid: r, tft_set_number: 19, level: 8}
           - {match_id: PBE1_1, puuid: s, tft_set_number: 19, level: 8}
           - {match_id: PBE1_1, puuid: t, tft_set_number: 19, level: 8}
+          - {match_id: PBE1_1, puuid: u, tft_set_number: 19, level: 8}
       - input: ref('seed_shop_odds')
         rows:
           - {set_num: 19, level: 6, shop_tier: 1, odds: 0.25}
@@ -206,6 +211,8 @@ unit_tests:
         - {puuid: r, character_id: JINX, shop_tier: 4, granted: false, upgrade_augment: true}
         - {puuid: s, character_id: LILLIA, shop_tier: 1, granted: true, upgrade_augment: false}
         - {puuid: t, character_id: EVELYNN, shop_tier: 3, granted: true, upgrade_augment: true}
+        - {puuid: u, character_id: LILLIA, shop_tier: 1, granted: true, upgrade_augment: false}
+        - {puuid: u, character_id: LILLIA, shop_tier: 1, granted: true, upgrade_augment: false}
 
   - name: board_tier_copies_counts_copies_and_locked_units
     model: board_tier_copies

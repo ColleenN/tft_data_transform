@@ -1,5 +1,3 @@
-{{ config(pre_hook="{{ create_shop_spread_function() }}") }}
-
 -- The gold a board takes to reach: buying its units, plus 2 per paid shop.
 -- Each tier needs the slots board_tier_slots gives, less those the board's
 -- free shops (board_natural_shops) already showed. The paid shops are the

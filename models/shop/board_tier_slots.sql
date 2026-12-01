@@ -1,5 +1,3 @@
-{{ config(pre_hook="{{ create_tier_slots_function() }}") }}
-
 -- The shop slots of each odds tier a board has to roll through to see the
 -- copies it needs from that tier. Boards share a small number of
 -- (tier_units, pool_size, shop_copies) combinations, so each is computed once.

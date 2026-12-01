@@ -33,6 +33,38 @@ seeds:
           arguments:
             combination_of_columns: [set_num, cost]
 
+  - name: seed_shop_odds
+    description: >
+      The chance that a shop slot is drawn from each odds tier (1- to 5-cost),
+      by player level, per set. Set 19 kept Set 18's odds.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [set_num, level, shop_tier]
+
+  - name: seed_leveling_schedules
+    description: >
+      Leveling schedules per leveling pattern: the round (reached_at, a round
+      label) by which a board on that pattern has reached each level. A
+      pattern can have several variants, each followed by a share of boards
+      (shares add up to 1 per pattern): about 25% of players level to 4 at
+      2-1 with a strong opener (level_4_at_2_1) and the rest wait for passive
+      XP (passive_4), while 1-cost rerolls (reroll_5) never buy XP before
+      hitting their units, relying on passive XP to reach 5. Schedules stop
+      at the pattern's target level: a board stays there until it hits its
+      main units, so when it levels after that depends on its luck. Used to place a board's free shops by level, since
+      match data only records the level a board ended at. From the Set 18
+      leveling guide (resources/tft_gameplay_resources.md): fast_8 follows its
+      win-streak standard schedule, fast_9 and seven_cost the same with its
+      early level 9 at 4-5, and reroll_6 and reroll_7 its "other" 2- and
+      3-cost schedules. Levels passive XP alone reaches by then (3 at 1-3,
+      4 at 2-2, 5 at 2-7, 6 at 4-5 in Set 19) come from seed_round_schedule
+      and seed_level_costs instead.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [set_num, leveling_pattern, variant, level]
+
   - name: seed_round_schedule
     description: >
       One row per round of a set's game, keyed by the sequential round number

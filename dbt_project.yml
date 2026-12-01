@@ -9,6 +9,11 @@ config-version: 2
 # This setting configures which "profile" dbt uses for this project.
 profile: 'tft_data_transform'
 
+# Before anything else, so unit tests can call the functions before their models are built.
+on-run-start:
+  - "{{ create_tier_slots_function() }}"
+  - "{{ create_shop_spread_function() }}"
+
 vars:
   use_pbe_data: True
   current_set: 19

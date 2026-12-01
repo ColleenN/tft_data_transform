@@ -19,7 +19,7 @@
 
 -- shop_spread reads odds by position: levels 1 to 10, tiers 1 to 5 within each.
 WITH odds AS (
-    SELECT sets.set_num, ARRAY_AGG(IFNULL(seed.odds, 0) ORDER BY level, shop_tier) AS odds
+    SELECT sets.set_num, ARRAY_AGG(CAST(IFNULL(seed.odds, 0) AS FLOAT64) ORDER BY level, shop_tier) AS odds
     FROM            (SELECT DISTINCT set_num FROM {{ ref('seed_shop_odds') }}) AS sets
         CROSS JOIN  UNNEST(GENERATE_ARRAY(1, 10)) AS level
         CROSS JOIN  UNNEST(GENERATE_ARRAY(1, 5)) AS shop_tier
@@ -29,7 +29,7 @@ WITH odds AS (
 
 -- Gold earned through the last round passive XP leaves a player at or below each level; -1 where no cap applies.
 budgets AS (
-    SELECT sets.set_num, ARRAY_AGG(IFNULL(gold.budget, -1) ORDER BY level) AS budget
+    SELECT sets.set_num, ARRAY_AGG(CAST(IFNULL(gold.budget, -1) AS FLOAT64) ORDER BY level) AS budget
     FROM            (SELECT DISTINCT set_num FROM {{ ref('round_passive_levels') }}) AS sets
         CROSS JOIN  UNNEST(GENERATE_ARRAY(1, 10)) AS level
         LEFT JOIN   (
@@ -70,7 +70,7 @@ needs AS (
         LOGICAL_OR(slots.slots_{{ target }} IS NULL) AS impossible_{{ target }},
         [
             {%- for tier in range(1, 6) %}
-            IFNULL(MAX(IF(slots.shop_tier = {{ tier }}, GREATEST(slots.slots_{{ target }} - IFNULL(natural_slots.slots, 0), 0), NULL)), 0){{ "," if not loop.last }}
+            CAST(IFNULL(MAX(IF(slots.shop_tier = {{ tier }}, GREATEST(slots.slots_{{ target }} - IFNULL(natural_slots.slots, 0), 0), NULL)), 0) AS FLOAT64){{ "," if not loop.last }}
             {%- endfor %}
         ] AS need_{{ target }}{{ "," if not loop.last }}
         {%- endfor %}
@@ -91,13 +91,15 @@ spreads AS (
         needs.match_id, needs.puuid, boards.level, boards.target_level,
         {%- for target in targets %}
         IF(needs.impossible_{{ target }}, NULL, {{ shop_spread_function() }}(
-            needs.need_{{ target }}, odds.odds, LEAST(boards.target_level, boards.level), boards.level,
-            budgets.budget, 0
+            needs.need_{{ target }}, odds.odds,
+            CAST(LEAST(boards.target_level, boards.level) AS FLOAT64), CAST(boards.level AS FLOAT64),
+            budgets.budget, CAST(0 AS FLOAT64)
         )) AS spread_{{ target }},
         {%- endfor %}
         IF(needs.impossible_mean, NULL, {{ shop_spread_function() }}(
-            needs.need_mean, odds.odds, LEAST({{ var('min_roll_level', 4) }}, boards.level), boards.level,
-            budgets.budget, boards.target_level
+            needs.need_mean, odds.odds,
+            CAST(LEAST({{ var('min_roll_level', 4) }}, boards.level) AS FLOAT64), CAST(boards.level AS FLOAT64),
+            budgets.budget, CAST(boards.target_level AS FLOAT64)
         )) AS spread_free_mean
     FROM            needs
         INNER JOIN  boards USING (match_id, puuid)

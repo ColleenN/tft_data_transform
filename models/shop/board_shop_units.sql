@@ -9,7 +9,9 @@
 -- One augment makes a trait's units 4-star (K/DA in Set 19, set per set in
 -- var('upgrade_augment_traits')). Match data doesn't record augments, so a
 -- board whose 4-stars all have that trait, innately or from an emblem, is
--- marked upgrade_augment, and the gold models leave it out entirely.
+-- marked upgrade_augment, and the gold models leave it out entirely. A single
+-- cheap 4-star is more likely a unit augment, so it takes two or more 4-stars,
+-- or one costing var('upgrade_augment_min_cost') or more.
 
 {% set upgrade_traits = var('upgrade_augment_traits', {'19': ['DA_KDA19']}) %}
 
@@ -76,7 +78,10 @@ units AS (
 
 SELECT
     * EXCEPT (has_upgrade_trait),
-    COUNTIF(tier = 4) OVER board > 0
-        AND COUNTIF(tier = 4 AND NOT has_upgrade_trait) OVER board = 0 AS upgrade_augment
+    COUNTIF(tier = 4 AND NOT has_upgrade_trait) OVER board = 0
+        AND (
+            COUNTIF(tier = 4) OVER board >= 2
+            OR COUNTIF(tier = 4 AND rarity >= {{ var('upgrade_augment_min_cost', 3) }}) OVER board > 0
+        ) AS upgrade_augment
 FROM units
 WINDOW board AS (PARTITION BY match_id, puuid)

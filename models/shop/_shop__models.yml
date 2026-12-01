@@ -12,7 +12,8 @@ models:
       units 4-star (var('upgrade_augment_traits'): K/DA in Set 19), and match
       data doesn't record augments, so boards whose 4-stars all have that
       trait, innately or from an emblem, are marked upgrade_augment, and
-      board_shop_gold leaves them out entirely.
+      board_shop_gold leaves them out entirely. That takes two or more
+      4-stars, or one costing var('upgrade_augment_min_cost') (3) or more.
 
   - name: board_tier_copies
     description: >
@@ -152,6 +153,10 @@ unit_tests:
           - {match_id: PBE1_1, puuid: r, character_id: AHRI, unit_instance_index: 1, rarity: 4, tier: 4, shop_unit: true, unlockable: false}
           - {match_id: PBE1_1, puuid: r, character_id: EKKO, unit_instance_index: 1, rarity: 3, tier: 4, shop_unit: true, unlockable: false}
           - {match_id: PBE1_1, puuid: r, character_id: JINX, unit_instance_index: 1, rarity: 4, tier: 2, shop_unit: true, unlockable: false}
+          # one cheap K/DA 4-star is more likely a unit augment
+          - {match_id: PBE1_1, puuid: s, character_id: LILLIA, unit_instance_index: 1, rarity: 1, tier: 4, shop_unit: true, unlockable: false}
+          # but one costing 3 or more is the upgrade augment
+          - {match_id: PBE1_1, puuid: t, character_id: EVELYNN, unit_instance_index: 1, rarity: 3, tier: 4, shop_unit: true, unlockable: false}
           # summons are left out
           - {match_id: PBE1_1, puuid: p, character_id: GOLEM, unit_instance_index: 1, rarity: 1, tier: 1, shop_unit: false, unlockable: false}
       - input: ref('seed_annotated_boards')
@@ -159,6 +164,8 @@ unit_tests:
           - {match_id: PBE1_1, puuid: p, tft_set_number: 19, level: 6}
           - {match_id: PBE1_1, puuid: q, tft_set_number: 19, level: 8}
           - {match_id: PBE1_1, puuid: r, tft_set_number: 19, level: 8}
+          - {match_id: PBE1_1, puuid: s, tft_set_number: 19, level: 8}
+          - {match_id: PBE1_1, puuid: t, tft_set_number: 19, level: 8}
       - input: ref('seed_shop_odds')
         rows:
           - {set_num: 19, level: 6, shop_tier: 1, odds: 0.25}
@@ -179,6 +186,8 @@ unit_tests:
         rows:
           - {source_object: a.gz, set_num: 19, api_name: AHRI, trait_api_name: KDA}
           - {source_object: a.gz, set_num: 19, api_name: JINX, trait_api_name: KDA}
+          - {source_object: a.gz, set_num: 19, api_name: LILLIA, trait_api_name: KDA}
+          - {source_object: a.gz, set_num: 19, api_name: EVELYNN, trait_api_name: KDA}
       - input: ref('seed_annotated_unit_items')
         rows:
           - {match_id: PBE1_1, puuid: r, character_id: EKKO, tier: 4, unit_instance_index: 1, trait_granted: KDA}
@@ -195,6 +204,8 @@ unit_tests:
         - {puuid: r, character_id: AHRI, shop_tier: 4, granted: true, upgrade_augment: true}
         - {puuid: r, character_id: EKKO, shop_tier: 3, granted: true, upgrade_augment: true}
         - {puuid: r, character_id: JINX, shop_tier: 4, granted: false, upgrade_augment: true}
+        - {puuid: s, character_id: LILLIA, shop_tier: 1, granted: true, upgrade_augment: false}
+        - {puuid: t, character_id: EVELYNN, shop_tier: 3, granted: true, upgrade_augment: true}
 
   - name: board_tier_copies_counts_copies_and_locked_units
     model: board_tier_copies

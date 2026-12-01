@@ -3,7 +3,8 @@
 -- shows up in the next shop once unlocked. Every slot of a tier shows a copy
 -- from that tier's pool, which holds pool_size copies of each of tier_units
 -- units: the tier's open units plus the locked units this board unlocked
--- (its locked units on the board, the only ones match data shows).
+-- (its locked units on the board, the only ones match data shows). Units
+-- given straight to the player (board_shop_units) need nothing from the shop.
 
 WITH boards AS (
     SELECT match_id, tft_set_number AS set_num, reference_source_object
@@ -16,8 +17,8 @@ board_units AS (
         IFNULL(units.unlockable, FALSE) AS locked,
         SUM(CAST(POWER(3, units.tier - 1) AS INT64)) AS copies,
         SUM(CAST(POWER(3, units.tier - 1) AS INT64)) - IF(LOGICAL_OR(IFNULL(units.unlockable, FALSE)), 1, 0) AS shop_copies
-    FROM {{ ref('seed_annotated_units') }} AS units
-    WHERE units.shop_unit
+    FROM {{ ref('board_shop_units') }} AS units
+    WHERE NOT units.granted
     GROUP BY units.match_id, units.puuid, units.character_id, units.rarity, locked
 ),
 

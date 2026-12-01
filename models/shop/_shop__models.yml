@@ -279,10 +279,10 @@ unit_tests:
           - {match_id: PBE1_1, puuid: e, rarity: 1, shop_gold_cost: 1, tier: 2, shop_unit: true}
     expect:
       rows:
-        - {match_id: PBE1_1, puuid: a, level: 4, target_level: 4, unit_gold: 9, natural_shops: 0, paid_shops_mean: 40, gold_mean: 89, paid_shops_p80: 40, gold_p80: 89, gold_free_mean: 89, gold_saved_free_mean: 0}
-        - {match_id: PBE1_1, puuid: b, level: 4, target_level: 4, unit_gold: 3, natural_shops: 2, paid_shops_mean: 0, gold_mean: 3, paid_shops_p80: 0, gold_p80: 3, gold_free_mean: 3, gold_saved_free_mean: 0}
-        - {match_id: PBE1_1, puuid: c, level: 4, target_level: 4, unit_gold: 3, natural_shops: 0, paid_shops_mean: null, gold_mean: null, paid_shops_p80: null, gold_p80: null, gold_free_mean: null, gold_saved_free_mean: null}
-        - {match_id: PBE1_1, puuid: e, level: 6, target_level: 6, unit_gold: 3, natural_shops: 0, paid_shops_mean: 22, gold_mean: 47, paid_shops_free_mean: 17, gold_free_mean: 37, gold_saved_free_mean: 10}
+        - {match_id: PBE1_1, puuid: a, level: 4, target_level: 4, unit_gold: 9, natural_shops: 0, paid_shops_mean: 40, gold_mean: 89, paid_shops_p80: 40, gold_p80: 89, paid_shops_free_mean: 40, gold_free_mean: 89, gold_saved_free_mean: 0}
+        - {match_id: PBE1_1, puuid: b, level: 4, target_level: 4, unit_gold: 3, natural_shops: 2, paid_shops_mean: 0, gold_mean: 3, paid_shops_p80: 0, gold_p80: 3, paid_shops_free_mean: 0, gold_free_mean: 3, gold_saved_free_mean: 0}
+        - {match_id: PBE1_1, puuid: c, level: 4, target_level: 4, unit_gold: 3, natural_shops: 0, paid_shops_mean: null, gold_mean: null, paid_shops_p80: null, gold_p80: null, paid_shops_free_mean: null, gold_free_mean: null, gold_saved_free_mean: null}
+        - {match_id: PBE1_1, puuid: e, level: 6, target_level: 6, unit_gold: 3, natural_shops: 0, paid_shops_mean: 22, gold_mean: 47, paid_shops_p80: 22, gold_p80: 47, paid_shops_free_mean: 17, gold_free_mean: 37, gold_saved_free_mean: 10}
 
   - name: round_passive_levels_count_income_before_each_round
     model: round_passive_levels

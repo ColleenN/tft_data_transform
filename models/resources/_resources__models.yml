@@ -5,7 +5,11 @@ models:
     description: >
       One row per board and resource (level, gold left, unit slots and value,
       item categories, components), from the current patch's aggregated
-      boards. afk_suspected marks boards with no items or components at all,
+      boards, plus the gold the board took to reach (board_shop_gold):
+      board_gold_mean, _p50 and _p80 in total, and unit_gold, xp_gold and
+      roll_gold_mean (2 per paid shop) for the mean. economy_gold_mean adds
+      gold_left to board_gold_mean, for all the gold the board had to work
+      with. These are NULL when the shop can't supply the board. afk_suspected marks boards with no items or components at all,
       which players still in the game almost never have.
     data_tests:
       - dbt_utils.unique_combination_of_columns:

@@ -1,6 +1,19 @@
 version: 2
 
 models:
+  - name: board_shop_units
+    description: >
+      Each board's shop units, with granted marking the ones the shop
+      couldn't have supplied, so they were given straight to the player (by
+      an augment, for example): units above var('shop_max_star') (3) stars,
+      and units whose odds tier has no odds at any level up to the board's
+      own, except 1-star locked units, which show up once unlocked. The shop
+      and gold models leave granted units out. One augment makes a trait's
+      units 4-star (var('upgrade_augment_traits'): K/DA in Set 19), and match
+      data doesn't record augments, so boards whose 4-stars all have that
+      trait, innately or from an emblem, are marked upgrade_augment, and
+      board_shop_gold leaves them out entirely.
+
   - name: board_tier_copies
     description: >
       Per board and odds tier, the copies of each unit the board needs from
@@ -11,6 +24,7 @@ models:
       how many units a slot of the tier can show: the tier's open units in
       the match's reference capture, plus the board's locked units (the only
       unlocked units match data shows). 7-costs share the 5-cost tier.
+      Granted units (board_shop_units) are left out.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -108,36 +122,103 @@ models:
       (*_mean, *_p50, *_p80); a percentile applies tier by tier, so the whole
       board is somewhat less likely than that to be hit. NULL when the shop
       can't supply the board: a unit needs more copies than its pool, or a
-      tier can't be rolled at the board's levels.
+      tier can't be rolled at the board's levels. Granted units
+      (board_shop_units) aren't costed; granted_units counts them. Boards
+      marked upgrade_augment have no row.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [match_id, puuid]
 
 unit_tests:
+  - name: board_shop_units_mark_granted_units
+    model: board_shop_units
+    overrides:
+      vars: {upgrade_augment_traits: {'19': [KDA]}}
+    given:
+      - input: ref('seed_annotated_units')
+        rows:
+          - {match_id: PBE1_1, puuid: p, character_id: ZIGGS, unit_instance_index: 1, rarity: 1, tier: 3, shop_unit: true, unlockable: false}
+          # the shop tops out at 3 stars
+          - {match_id: PBE1_1, puuid: p, character_id: GRAGAS, unit_instance_index: 1, rarity: 2, tier: 4, shop_unit: true, unlockable: false}
+          # level 6 can't roll 5-costs (7-costs share their tier)
+          - {match_id: PBE1_1, puuid: p, character_id: VI, unit_instance_index: 1, rarity: 5, tier: 2, shop_unit: true, unlockable: false}
+          - {match_id: PBE1_1, puuid: p, character_id: RAKAN, unit_instance_index: 1, rarity: 7, tier: 2, shop_unit: true, unlockable: true}
+          # but a locked 1-star shows up once unlocked
+          - {match_id: PBE1_1, puuid: p, character_id: SMEECH, unit_instance_index: 1, rarity: 7, tier: 1, shop_unit: true, unlockable: true}
+          # and level 8 can roll 5-costs
+          - {match_id: PBE1_1, puuid: q, character_id: VI, unit_instance_index: 1, rarity: 5, tier: 2, shop_unit: true, unlockable: false}
+          # every 4-star is K/DA, one through an emblem: the upgrade augment
+          - {match_id: PBE1_1, puuid: r, character_id: AHRI, unit_instance_index: 1, rarity: 4, tier: 4, shop_unit: true, unlockable: false}
+          - {match_id: PBE1_1, puuid: r, character_id: EKKO, unit_instance_index: 1, rarity: 3, tier: 4, shop_unit: true, unlockable: false}
+          - {match_id: PBE1_1, puuid: r, character_id: JINX, unit_instance_index: 1, rarity: 4, tier: 2, shop_unit: true, unlockable: false}
+          # summons are left out
+          - {match_id: PBE1_1, puuid: p, character_id: GOLEM, unit_instance_index: 1, rarity: 1, tier: 1, shop_unit: false, unlockable: false}
+      - input: ref('seed_annotated_boards')
+        rows:
+          - {match_id: PBE1_1, puuid: p, tft_set_number: 19, level: 6}
+          - {match_id: PBE1_1, puuid: q, tft_set_number: 19, level: 8}
+          - {match_id: PBE1_1, puuid: r, tft_set_number: 19, level: 8}
+      - input: ref('seed_shop_odds')
+        rows:
+          - {set_num: 19, level: 6, shop_tier: 1, odds: 0.25}
+          - {set_num: 19, level: 6, shop_tier: 2, odds: 0.40}
+          - {set_num: 19, level: 6, shop_tier: 5, odds: 0}
+          - {set_num: 19, level: 8, shop_tier: 3, odds: 0.30}
+          - {set_num: 19, level: 8, shop_tier: 4, odds: 0.20}
+          - {set_num: 19, level: 8, shop_tier: 5, odds: 0.03}
+      - input: ref('seed_shop_pools')
+        rows:
+          - {set_num: 19, cost: 1, shop_tier: 1, pool_size: 30}
+          - {set_num: 19, cost: 2, shop_tier: 2, pool_size: 25}
+          - {set_num: 19, cost: 3, shop_tier: 3, pool_size: 18}
+          - {set_num: 19, cost: 4, shop_tier: 4, pool_size: 10}
+          - {set_num: 19, cost: 5, shop_tier: 5, pool_size: 9}
+          - {set_num: 19, cost: 7, shop_tier: 5, pool_size: 9}
+      - input: ref('set_unit_traits')
+        rows:
+          - {source_object: a.gz, set_num: 19, api_name: AHRI, trait_api_name: KDA}
+          - {source_object: a.gz, set_num: 19, api_name: JINX, trait_api_name: KDA}
+      - input: ref('seed_annotated_unit_items')
+        rows:
+          - {match_id: PBE1_1, puuid: r, character_id: EKKO, tier: 4, unit_instance_index: 1, trait_granted: KDA}
+          # a 4-star Gragas isn't K/DA, so board p isn't the upgrade augment
+          - {match_id: PBE1_1, puuid: p, character_id: GRAGAS, tier: 4, unit_instance_index: 1, trait_granted: null}
+    expect:
+      rows:
+        - {puuid: p, character_id: ZIGGS, shop_tier: 1, granted: false, upgrade_augment: false}
+        - {puuid: p, character_id: GRAGAS, shop_tier: 2, granted: true, upgrade_augment: false}
+        - {puuid: p, character_id: VI, shop_tier: 5, granted: true, upgrade_augment: false}
+        - {puuid: p, character_id: RAKAN, shop_tier: 5, granted: true, upgrade_augment: false}
+        - {puuid: p, character_id: SMEECH, shop_tier: 5, granted: false, upgrade_augment: false}
+        - {puuid: q, character_id: VI, shop_tier: 5, granted: false, upgrade_augment: false}
+        - {puuid: r, character_id: AHRI, shop_tier: 4, granted: true, upgrade_augment: true}
+        - {puuid: r, character_id: EKKO, shop_tier: 3, granted: true, upgrade_augment: true}
+        - {puuid: r, character_id: JINX, shop_tier: 4, granted: false, upgrade_augment: true}
+
   - name: board_tier_copies_counts_copies_and_locked_units
     model: board_tier_copies
     given:
       - input: ref('match_reference_snapshots')
         rows:
           - {match_id: PBE1_1, tft_set_number: 19, reference_source_object: a.gz}
-      - input: ref('seed_annotated_units')
+      - input: ref('board_shop_units')
         rows:
           # a 3-star and a 2-star 1-cost, and a locked 1-cost at 3 stars
-          - {match_id: PBE1_1, puuid: p, character_id: ZIGGS, rarity: 1, tier: 3, shop_unit: true, unlockable: false}
-          - {match_id: PBE1_1, puuid: p, character_id: LILLIA, rarity: 1, tier: 2, shop_unit: true, unlockable: false}
-          - {match_id: PBE1_1, puuid: p, character_id: KOBUKO, rarity: 1, tier: 3, shop_unit: true, unlockable: true}
+          - {match_id: PBE1_1, puuid: p, character_id: ZIGGS, rarity: 1, tier: 3, shop_unit: true, unlockable: false, granted: false}
+          - {match_id: PBE1_1, puuid: p, character_id: LILLIA, rarity: 1, tier: 2, shop_unit: true, unlockable: false, granted: false}
+          - {match_id: PBE1_1, puuid: p, character_id: KOBUKO, rarity: 1, tier: 3, shop_unit: true, unlockable: true, granted: false}
           # two 1-star copies of the same 4-cost on the board add up
-          - {match_id: PBE1_1, puuid: p, character_id: AHRI, rarity: 4, tier: 1, shop_unit: true, unlockable: false}
-          - {match_id: PBE1_1, puuid: p, character_id: AHRI, rarity: 4, tier: 1, shop_unit: true, unlockable: false}
+          - {match_id: PBE1_1, puuid: p, character_id: AHRI, rarity: 4, tier: 1, shop_unit: true, unlockable: false, granted: false}
+          - {match_id: PBE1_1, puuid: p, character_id: AHRI, rarity: 4, tier: 1, shop_unit: true, unlockable: false, granted: false}
           # a locked 1-star needs nothing from the shop, but still widens its tier
-          - {match_id: PBE1_1, puuid: p, character_id: JINX, rarity: 4, tier: 1, shop_unit: true, unlockable: true}
+          - {match_id: PBE1_1, puuid: p, character_id: JINX, rarity: 4, tier: 1, shop_unit: true, unlockable: true, granted: false}
           # 7-costs are drawn in the 5-cost tier
-          - {match_id: PBE1_1, puuid: p, character_id: RAKAN, rarity: 7, tier: 1, shop_unit: true, unlockable: true}
-          # summons aren't bought
-          - {match_id: PBE1_1, puuid: p, character_id: GOLEM, rarity: 1, tier: 1, shop_unit: false, unlockable: false}
+          - {match_id: PBE1_1, puuid: p, character_id: RAKAN, rarity: 7, tier: 1, shop_unit: true, unlockable: true, granted: false}
+          # a granted unit needs nothing from the shop
+          - {match_id: PBE1_1, puuid: p, character_id: MUNDO, rarity: 5, tier: 2, shop_unit: true, unlockable: false, granted: true}
           # captures loaded before the unlock columns count as open
-          - {match_id: PBE1_1, puuid: q, character_id: ZIGGS, rarity: 1, tier: 2, shop_unit: true, unlockable: null}
+          - {match_id: PBE1_1, puuid: q, character_id: ZIGGS, rarity: 1, tier: 2, shop_unit: true, unlockable: null, granted: false}
       - input: ref('set_units')
         rows:
           - {source_object: a.gz, set_num: 19, api_name: ZIGGS, cost: 1, shop_unit: true, unlockable: false}
@@ -253,6 +334,7 @@ unit_tests:
           - {match_id: PBE1_1, puuid: b, set_num: 19, level: 4, target_level: 4}
           - {match_id: PBE1_1, puuid: c, set_num: 19, level: 4, target_level: 4}
           - {match_id: PBE1_1, puuid: e, set_num: 19, level: 6, target_level: 6}
+          - {match_id: PBE1_1, puuid: f, set_num: 19, level: 4, target_level: 4}
       - input: ref('board_tier_slots')
         rows:
           # a: 110 one-cost slots, none from free shops: 110 / (5 * 0.55) = 40 shops at level 4
@@ -264,6 +346,8 @@ unit_tests:
           # e: 33 one-cost slots take 22 shops at its target level 6. At level 4 it would take 12,
           # but 12 gold by then only pays for 6; the other 16.5 slots take 11 shops at level 6
           - {match_id: PBE1_1, puuid: e, shop_tier: 1, slots_mean: 33, slots_p50: 33, slots_p80: 33}
+          # f: the upgrade augment board, left out
+          - {match_id: PBE1_1, puuid: f, shop_tier: 1, slots_mean: 5, slots_p50: 5, slots_p80: 5}
       - input: ref('board_natural_shops')
         rows:
           - {match_id: PBE1_1, puuid: b, level: 4, natural_shops: 2}
@@ -289,18 +373,21 @@ unit_tests:
           - {set_num: 19, level: 6, shop_tier: 2, odds: 0.40}
           - {set_num: 19, level: 6, shop_tier: 3, odds: 0.25}
           - {set_num: 19, level: 6, shop_tier: 4, odds: 0.05}
-      - input: ref('seed_annotated_units')
+      - input: ref('board_shop_units')
         rows:
-          - {match_id: PBE1_1, puuid: a, rarity: 1, shop_gold_cost: 1, tier: 3, shop_unit: true}
-          - {match_id: PBE1_1, puuid: b, rarity: 1, shop_gold_cost: 1, tier: 2, shop_unit: true}
-          - {match_id: PBE1_1, puuid: c, rarity: 1, shop_gold_cost: 1, tier: 2, shop_unit: true}
-          - {match_id: PBE1_1, puuid: e, rarity: 1, shop_gold_cost: 1, tier: 2, shop_unit: true}
+          - {match_id: PBE1_1, puuid: a, rarity: 1, shop_gold_cost: 1, tier: 3, shop_unit: true, granted: false, upgrade_augment: false}
+          - {match_id: PBE1_1, puuid: b, rarity: 1, shop_gold_cost: 1, tier: 2, shop_unit: true, granted: false, upgrade_augment: false}
+          - {match_id: PBE1_1, puuid: c, rarity: 1, shop_gold_cost: 1, tier: 2, shop_unit: true, granted: false, upgrade_augment: false}
+          - {match_id: PBE1_1, puuid: e, rarity: 1, shop_gold_cost: 1, tier: 2, shop_unit: true, granted: false, upgrade_augment: false}
+          - {match_id: PBE1_1, puuid: f, rarity: 1, shop_gold_cost: 1, tier: 2, shop_unit: true, granted: false, upgrade_augment: true}
+          # a granted 4-star isn't costed
+          - {match_id: PBE1_1, puuid: e, rarity: 2, shop_gold_cost: 2, tier: 4, shop_unit: true, granted: true, upgrade_augment: false}
     expect:
       rows:
-        - {match_id: PBE1_1, puuid: a, level: 4, target_level: 4, unit_gold: 9, xp_gold: 0, natural_shops: 0, paid_shops_mean: 40, gold_mean: 89, paid_shops_p80: 40, gold_p80: 89, paid_shops_free_mean: 40, gold_free_mean: 89, gold_saved_free_mean: 0}
+        - {match_id: PBE1_1, puuid: a, level: 4, target_level: 4, unit_gold: 9, granted_units: 0, xp_gold: 0, natural_shops: 0, paid_shops_mean: 40, gold_mean: 89, paid_shops_p80: 40, gold_p80: 89, paid_shops_free_mean: 40, gold_free_mean: 89, gold_saved_free_mean: 0}
         - {match_id: PBE1_1, puuid: b, level: 4, target_level: 4, unit_gold: 3, xp_gold: 0, natural_shops: 2, paid_shops_mean: 0, gold_mean: 3, paid_shops_p80: 0, gold_p80: 3, paid_shops_free_mean: 0, gold_free_mean: 3, gold_saved_free_mean: 0}
         - {match_id: PBE1_1, puuid: c, level: 4, target_level: 4, unit_gold: 3, xp_gold: 0, natural_shops: 0, paid_shops_mean: null, gold_mean: null, paid_shops_p80: null, gold_p80: null, paid_shops_free_mean: null, gold_free_mean: null, gold_saved_free_mean: null}
-        - {match_id: PBE1_1, puuid: e, level: 6, target_level: 6, unit_gold: 3, xp_gold: 10, natural_shops: 0, paid_shops_mean: 22, gold_mean: 57, paid_shops_p80: 22, gold_p80: 57, paid_shops_free_mean: 17, gold_free_mean: 47, gold_saved_free_mean: 10}
+        - {match_id: PBE1_1, puuid: e, level: 6, target_level: 6, unit_gold: 3, granted_units: 1, xp_gold: 10, natural_shops: 0, paid_shops_mean: 22, gold_mean: 57, paid_shops_p80: 22, gold_p80: 57, paid_shops_free_mean: 17, gold_free_mean: 47, gold_saved_free_mean: 10}
 
   - name: round_passive_levels_count_income_before_each_round
     model: round_passive_levels

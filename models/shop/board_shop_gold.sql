@@ -11,7 +11,9 @@
 -- capped by the passive gold earned before passive XP pushes a board past
 -- each level (round_passive_levels). A percentile
 -- applies tier by tier, so the whole board is somewhat less likely than that
--- to be hit. NULL when the shop can't supply the board.
+-- to be hit. Units given straight to the player (board_shop_units) aren't
+-- costed, and boards with the all-4-star augment (upgrade_augment) are left
+-- out. NULL when the shop can't supply the board.
 
 {% set targets = ['mean', 'p50', 'p80'] %}
 {% set roll_cost = 2 %}
@@ -79,9 +81,12 @@ needs AS (
 ),
 
 unit_gold AS (
-    SELECT match_id, puuid, SUM(IFNULL(shop_gold_cost, rarity) * CAST(POWER(3, tier - 1) AS INT64)) AS unit_gold
-    FROM {{ ref('seed_annotated_units') }}
-    WHERE shop_unit
+    SELECT
+        match_id, puuid,
+        SUM(IF(granted, 0, IFNULL(shop_gold_cost, rarity) * CAST(POWER(3, tier - 1) AS INT64))) AS unit_gold,
+        COUNTIF(granted) AS granted_units,
+        LOGICAL_OR(upgrade_augment) AS upgrade_augment
+    FROM {{ ref('board_shop_units') }}
     GROUP BY match_id, puuid
 ),
 
@@ -109,6 +114,7 @@ spreads AS (
 SELECT
     spreads.match_id, spreads.puuid, spreads.level, spreads.target_level,
     unit_gold.unit_gold,
+    unit_gold.granted_units,
     IFNULL(xp_gold.xp_gold, 0) AS xp_gold,
     IFNULL(natural_shops.natural_shops, 0) AS natural_shops,
     {%- for target in targets %}
@@ -124,3 +130,4 @@ FROM            spreads
     INNER JOIN  unit_gold USING (match_id, puuid)
     LEFT JOIN   natural_shops USING (match_id, puuid)
     LEFT JOIN   {{ ref('board_xp_gold') }} AS xp_gold USING (match_id, puuid)
+WHERE NOT unit_gold.upgrade_augment

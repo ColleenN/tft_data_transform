@@ -22,6 +22,17 @@ seeds:
           arguments:
             combination_of_columns: [set_num, carry_cost]
 
+  - name: seed_shop_pools
+    description: >
+      Copies of each champion in the shop pool, and the odds tier it's drawn
+      in, by cost, per set. Units above 5 gold count as Legendary: they use
+      the 5-cost pool size and are assumed to share the 5-cost odds, since
+      the shop odds have no column for them.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [set_num, cost]
+
   - name: seed_round_schedule
     description: >
       One row per round of a set's game, keyed by the sequential round number

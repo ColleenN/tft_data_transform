@@ -1,4 +1,5 @@
--- The gold a board takes to reach: buying its units, plus 2 per paid shop.
+-- The gold a board takes to reach: buying its units, buying XP
+-- (board_xp_gold), plus 2 per paid shop.
 -- Each tier needs the slots board_tier_slots gives, less those the board's
 -- free shops (board_natural_shops) already showed. The paid shops are the
 -- cheapest spread (shop_spread) that covers what's left over levels from the
@@ -108,16 +109,18 @@ spreads AS (
 SELECT
     spreads.match_id, spreads.puuid, spreads.level, spreads.target_level,
     unit_gold.unit_gold,
+    IFNULL(xp_gold.xp_gold, 0) AS xp_gold,
     IFNULL(natural_shops.natural_shops, 0) AS natural_shops,
     {%- for target in targets %}
     spreads.spread_{{ target }}.shops AS paid_shops_{{ target }},
     spreads.spread_{{ target }}.shops_by_level AS paid_shops_by_level_{{ target }},
-    unit_gold.unit_gold + {{ roll_cost }} * spreads.spread_{{ target }}.shops AS gold_{{ target }},
+    unit_gold.unit_gold + IFNULL(xp_gold.xp_gold, 0) + {{ roll_cost }} * spreads.spread_{{ target }}.shops AS gold_{{ target }},
     {%- endfor %}
     spreads.spread_free_mean.shops AS paid_shops_free_mean,
     spreads.spread_free_mean.shops_by_level AS paid_shops_by_level_free_mean,
-    unit_gold.unit_gold + {{ roll_cost }} * spreads.spread_free_mean.shops AS gold_free_mean,
+    unit_gold.unit_gold + IFNULL(xp_gold.xp_gold, 0) + {{ roll_cost }} * spreads.spread_free_mean.shops AS gold_free_mean,
     {{ roll_cost }} * (spreads.spread_mean.shops - spreads.spread_free_mean.shops) AS gold_saved_free_mean
 FROM            spreads
     INNER JOIN  unit_gold USING (match_id, puuid)
     LEFT JOIN   natural_shops USING (match_id, puuid)
+    LEFT JOIN   {{ ref('board_xp_gold') }} AS xp_gold USING (match_id, puuid)

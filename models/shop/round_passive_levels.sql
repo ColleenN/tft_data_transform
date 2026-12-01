@@ -13,8 +13,10 @@ WITH income AS (
     FROM {{ ref('seed_round_schedule') }}
 )
 
-SELECT income.set_num, income.round_num, income.round_label, income.passive_gold, MAX(costs.level) AS level
+SELECT
+    income.set_num, income.round_num, income.round_label, income.passive_xp, income.passive_gold,
+    MAX(costs.level) AS level
 FROM            income
     INNER JOIN  {{ ref('seed_level_costs') }} AS costs
         ON costs.set_num = income.set_num AND costs.cumulative_level_cost <= income.passive_xp
-GROUP BY income.set_num, income.round_num, income.round_label, income.passive_gold
+GROUP BY income.set_num, income.round_num, income.round_label, income.passive_xp, income.passive_gold

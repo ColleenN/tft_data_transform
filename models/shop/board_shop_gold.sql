@@ -33,11 +33,11 @@ budgets AS (
     FROM            (SELECT DISTINCT set_num FROM {{ ref('round_passive_levels') }}) AS sets
         CROSS JOIN  UNNEST(GENERATE_ARRAY(1, 10)) AS level
         LEFT JOIN   (
-            SELECT rounds.set_num, level, MAX(rounds.passive_gold) AS budget
+            SELECT rounds.set_num, cap_level AS level, MAX(rounds.passive_gold) AS budget
             FROM            {{ ref('round_passive_levels') }} AS rounds
-                CROSS JOIN  UNNEST(GENERATE_ARRAY(1, 10)) AS level
-            WHERE rounds.level <= level
-            GROUP BY rounds.set_num, level
+                CROSS JOIN  UNNEST(GENERATE_ARRAY(1, 10)) AS cap_level
+            WHERE rounds.level <= cap_level
+            GROUP BY rounds.set_num, cap_level
         ) AS gold USING (set_num, level)
     GROUP BY sets.set_num
 ),

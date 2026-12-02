@@ -9,7 +9,13 @@
 -- cap. Pricier units holding a single item are usually item holders or
 -- utility, not caps.
 -- The cost floor keeps reroll boards that also reroll a slightly pricier
--- carry (a 1-cost with a 2-cost, say) in one core. Tanks are always core.
+-- carry (a 1-cost with a 2-cost, say) in one core. Late boards cap with tanks
+-- too (a 5-cost tank on a 4-cost carry board), so a tank with that many items
+-- costing more than the core and at least var('tank_cap_min_cost') is a tank
+-- cap; other tanks are core. When the tank cap took every tank item, the main
+-- tank is the board's best other tank costing under var('tank_cap_min_cost')
+-- (highest star, then cost), even though it holds none, so the board stays in
+-- its core's family.
 --
 -- Within the core, the main unit on each side holds the most full items, and
 -- a second unit on that side with var('core_min_full_items') or more is its
@@ -61,6 +67,11 @@ slotted_units AS (
                 AND itemized_units.cost > core_costs.core_cost
                 AND itemized_units.cost >= {{ var('cap_min_cost', 4) }}
             THEN 'cap'
+            WHEN itemized_units.side = 'tank'
+                AND itemized_units.full_items >= {{ core_min_full_items }}
+                AND itemized_units.cost > core_costs.core_cost
+                AND itemized_units.cost >= {{ var('tank_cap_min_cost', 5) }}
+            THEN 'tank_cap'
             ELSE itemized_units.side
         END AS slot
     FROM            itemized_units
@@ -84,13 +95,43 @@ core_units AS (
         match_id, puuid,
         ARRAY_AGG(character_id ORDER BY character_id) AS core_character_ids
     FROM slotted_units
-    WHERE slot != 'cap' AND full_items >= {{ core_min_full_items }}
+    WHERE slot IN ('carry', 'tank') AND full_items >= {{ core_min_full_items }}
     GROUP BY match_id, puuid
 ),
 
+unitemized_tanks AS (
+    SELECT
+        units.match_id, units.puuid,
+        ARRAY_AGG(
+            STRUCT(units.character_id, units.rarity AS cost, units.tier, 0 AS full_items)
+            ORDER BY units.tier DESC, units.rarity DESC, units.character_id
+            LIMIT 1
+        ) AS top_units
+    FROM            {{ ref('seed_annotated_units') }} AS units
+        LEFT JOIN   itemized_units USING (match_id, puuid, character_id, tier)
+    WHERE units.shop_unit AND units.role LIKE '%Tank%' AND itemized_units.match_id IS NULL
+        AND units.rarity < {{ var('tank_cap_min_cost', 5) }}
+    GROUP BY units.match_id, units.puuid
+),
+
 carries AS (SELECT match_id, puuid, top_units FROM ranked WHERE slot = 'carry'),
-tanks AS (SELECT match_id, puuid, top_units FROM ranked WHERE slot = 'tank'),
-caps AS (SELECT match_id, puuid, top_units FROM ranked WHERE slot = 'cap')
+tanks AS (
+    SELECT match_id, puuid, top_units FROM ranked WHERE slot = 'tank'
+    UNION ALL
+    SELECT unitemized_tanks.match_id, unitemized_tanks.puuid, unitemized_tanks.top_units
+    FROM            unitemized_tanks
+        INNER JOIN  ranked AS tank_caps
+            ON tank_caps.match_id = unitemized_tanks.match_id
+            AND tank_caps.puuid = unitemized_tanks.puuid
+            AND tank_caps.slot = 'tank_cap'
+        LEFT JOIN   ranked AS core_tanks
+            ON core_tanks.match_id = unitemized_tanks.match_id
+            AND core_tanks.puuid = unitemized_tanks.puuid
+            AND core_tanks.slot = 'tank'
+    WHERE core_tanks.match_id IS NULL
+),
+caps AS (SELECT match_id, puuid, top_units FROM ranked WHERE slot = 'cap'),
+tank_caps AS (SELECT match_id, puuid, top_units FROM ranked WHERE slot = 'tank_cap')
 
 SELECT
     boards.match_id,
@@ -112,6 +153,10 @@ SELECT
     cap_units.top_units[SAFE_OFFSET(0)].cost AS cap_cost,
     cap_units.top_units[SAFE_OFFSET(0)].tier AS cap_tier,
     cap_units.top_units[SAFE_OFFSET(0)].full_items AS cap_full_items,
+    tank_cap_units.top_units[SAFE_OFFSET(0)].character_id AS tank_cap_character_id,
+    tank_cap_units.top_units[SAFE_OFFSET(0)].cost AS tank_cap_cost,
+    tank_cap_units.top_units[SAFE_OFFSET(0)].tier AS tank_cap_tier,
+    tank_cap_units.top_units[SAFE_OFFSET(0)].full_items AS tank_cap_full_items,
     CASE
         WHEN schedule.stage < {{ var('leveling_pattern_from_stage', 4) }} THEN 'undetermined'
         WHEN carry_units.top_units IS NULL THEN 'no_carry'
@@ -121,6 +166,7 @@ FROM            {{ ref('seed_annotated_boards') }} AS boards
     LEFT JOIN   carries AS carry_units USING (match_id, puuid)
     LEFT JOIN   tanks AS tank_units USING (match_id, puuid)
     LEFT JOIN   caps AS cap_units USING (match_id, puuid)
+    LEFT JOIN   tank_caps AS tank_cap_units USING (match_id, puuid)
     LEFT JOIN   core_units USING (match_id, puuid)
     LEFT JOIN   core_costs USING (match_id, puuid)
     LEFT JOIN   {{ ref('seed_round_schedule') }} AS schedule

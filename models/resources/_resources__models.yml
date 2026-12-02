@@ -59,7 +59,12 @@ models:
       with var('core_min_full_items') (2) or more full items sets the core's
       cost; a carry with that many items that costs more, and at least
       var('cap_min_cost') (4), is a cap, and the cap with the most items is
-      cap_character_id. In the core, the main unit on each side holds the
+      cap_character_id. Tanks cap too: a tank with that many items that
+      costs more than the core and at least var('tank_cap_min_cost') (5)
+      is a tank cap (tank_cap_character_id), and other tanks are core. When
+      the tank cap holds every tank item, the main tank is the board's best
+      unitemized tank costing under that (highest star, then cost). In
+      the core, the main unit on each side holds the
       most full items (ties go to star level, then cost) and a second unit
       with var('core_min_full_items') or more is the secondary.
       core_character_ids lists every core unit with that many items, and
@@ -273,7 +278,7 @@ unit_tests:
           - {match_id: PBE1_1, puuid: d, character_id: W, tier: 1, unit_instance_index: 1, num_components: 1}
           # e: a cost the seed doesn't map
           - {match_id: PBE1_1, puuid: e, character_id: V, tier: 1, unit_instance_index: 1, num_components: 0}
-          # f: a 1-cost and a 2-cost carry are both core (under cap_min_cost); a 5-cost tank is never a cap
+          # f: a 1-cost and a 2-cost carry are both core (under cap_min_cost); a 4-cost tank stays core (under tank_cap_min_cost)
           - {match_id: PBE1_1, puuid: f, character_id: R, tier: 3, unit_instance_index: 1, num_components: 0}
           - {match_id: PBE1_1, puuid: f, character_id: R, tier: 3, unit_instance_index: 1, num_components: 0}
           - {match_id: PBE1_1, puuid: f, character_id: R, tier: 3, unit_instance_index: 1, num_components: 0}
@@ -282,6 +287,20 @@ unit_tests:
           - {match_id: PBE1_1, puuid: f, character_id: K, tier: 2, unit_instance_index: 1, num_components: 0}
           - {match_id: PBE1_1, puuid: f, character_id: K, tier: 2, unit_instance_index: 1, num_components: 0}
           # g: 2-cost P holds the most items, but 1-cost O is also 3 stars with 2 items, so it's a 1-cost reroll
+          # j: a 5-cost tank on a 4-cost carry board is a tank cap; the 4-cost tank stays main
+          - {match_id: PBE1_1, puuid: j, character_id: AHRI, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: j, character_id: AHRI, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: j, character_id: AHRI, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: j, character_id: LEONA, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: j, character_id: LEONA, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: j, character_id: MUNDO, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: j, character_id: MUNDO, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: j, character_id: MUNDO, tier: 2, unit_instance_index: 1, num_components: 0}
+          # k: the tank cap holds every tank item, so the unitemized 4-cost tank is main, not the unitemized 5-cost
+          - {match_id: PBE1_1, puuid: k, character_id: AHRI, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: k, character_id: AHRI, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: k, character_id: MUNDO, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: k, character_id: MUNDO, tier: 2, unit_instance_index: 1, num_components: 0}
           - {match_id: PBE1_1, puuid: g, character_id: P, tier: 3, unit_instance_index: 1, num_components: 0}
           - {match_id: PBE1_1, puuid: g, character_id: P, tier: 3, unit_instance_index: 1, num_components: 0}
           - {match_id: PBE1_1, puuid: g, character_id: P, tier: 3, unit_instance_index: 1, num_components: 0}
@@ -311,7 +330,14 @@ unit_tests:
           - {match_id: PBE1_1, puuid: e, character_id: V, tier: 1, unit_instance_index: 1, rarity: 6, role: DA_Role_MagicCaster, shop_unit: true}
           - {match_id: PBE1_1, puuid: f, character_id: R, tier: 3, unit_instance_index: 1, rarity: 1, role: DA_Role_MagicCaster, shop_unit: true}
           - {match_id: PBE1_1, puuid: f, character_id: Q, tier: 2, unit_instance_index: 1, rarity: 2, role: DA_Role_AttackMarksman, shop_unit: true}
-          - {match_id: PBE1_1, puuid: f, character_id: K, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_MagicTank, shop_unit: true}
+          - {match_id: PBE1_1, puuid: f, character_id: K, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_MagicTank, shop_unit: true}
+          - {match_id: PBE1_1, puuid: j, character_id: AHRI, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_MagicCaster, shop_unit: true}
+          - {match_id: PBE1_1, puuid: j, character_id: LEONA, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_Tank, shop_unit: true}
+          - {match_id: PBE1_1, puuid: j, character_id: MUNDO, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_Tank, shop_unit: true}
+          - {match_id: PBE1_1, puuid: k, character_id: AHRI, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_MagicCaster, shop_unit: true}
+          - {match_id: PBE1_1, puuid: k, character_id: MUNDO, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_Tank, shop_unit: true}
+          - {match_id: PBE1_1, puuid: k, character_id: LEONA, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_Tank, shop_unit: true}
+          - {match_id: PBE1_1, puuid: k, character_id: RELL, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_Tank, shop_unit: true}
           - {match_id: PBE1_1, puuid: g, character_id: P, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, shop_unit: true}
           - {match_id: PBE1_1, puuid: g, character_id: O, tier: 3, unit_instance_index: 1, rarity: 1, role: DA_Role_MagicCaster, shop_unit: true}
           - {match_id: PBE1_1, puuid: h, character_id: P, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, shop_unit: true}
@@ -326,6 +352,8 @@ unit_tests:
           - {match_id: PBE1_1, puuid: d, tft_set_number: 19, last_round: 26}
           - {match_id: PBE1_1, puuid: e, tft_set_number: 19, last_round: 26}
           - {match_id: PBE1_1, puuid: f, tft_set_number: 19, last_round: 26}
+          - {match_id: PBE1_1, puuid: j, tft_set_number: 19, last_round: 26}
+          - {match_id: PBE1_1, puuid: k, tft_set_number: 19, last_round: 26}
           - {match_id: PBE1_1, puuid: g, tft_set_number: 19, last_round: 26}
           - {match_id: PBE1_1, puuid: h, tft_set_number: 19, last_round: 26}
           - {match_id: PBE1_1, puuid: i, tft_set_number: 19, last_round: 26}
@@ -341,15 +369,17 @@ unit_tests:
           - {set_num: 19, carry_cost: 4, leveling_pattern: fast_8}
     expect:
       rows:
-        - {puuid: a, main_carry_character_id: X, secondary_carry_character_id: null, main_tank_character_id: T, core_set: T + X, cap_character_id: Y, cap_full_items: 2, leveling_pattern: reroll_7}
-        - {puuid: b, main_carry_character_id: Y, secondary_carry_character_id: null, main_tank_character_id: null, core_set: Y, cap_character_id: Z, cap_full_items: 2, leveling_pattern: fast_8}
-        - {puuid: c, main_carry_character_id: W, secondary_carry_character_id: null, main_tank_character_id: null, core_set: "", cap_character_id: null, cap_full_items: null, leveling_pattern: undetermined}
-        - {puuid: d, main_carry_character_id: null, secondary_carry_character_id: null, main_tank_character_id: null, core_set: "", cap_character_id: null, cap_full_items: null, leveling_pattern: no_carry}
-        - {puuid: e, main_carry_character_id: V, secondary_carry_character_id: null, main_tank_character_id: null, core_set: "", cap_character_id: null, cap_full_items: null, leveling_pattern: unclassified}
-        - {puuid: f, main_carry_character_id: R, secondary_carry_character_id: Q, main_tank_character_id: K, core_set: K + Q + R, cap_character_id: null, cap_full_items: null, leveling_pattern: reroll_5}
-        - {puuid: g, main_carry_character_id: P, secondary_carry_character_id: O, main_tank_character_id: null, core_set: O + P, cap_character_id: null, cap_full_items: null, leveling_pattern: reroll_5}
-        - {puuid: h, main_carry_character_id: P, secondary_carry_character_id: null, main_tank_character_id: null, core_set: P, cap_character_id: null, cap_full_items: null, leveling_pattern: reroll_6}
-        - {puuid: i, main_carry_character_id: P, secondary_carry_character_id: O, main_tank_character_id: null, core_set: O + P, cap_character_id: null, cap_full_items: null, leveling_pattern: reroll_6}
+        - {puuid: a, main_carry_character_id: X, secondary_carry_character_id: null, main_tank_character_id: T, core_set: T + X, cap_character_id: Y, cap_full_items: 2, tank_cap_character_id: null, leveling_pattern: reroll_7}
+        - {puuid: b, main_carry_character_id: Y, secondary_carry_character_id: null, main_tank_character_id: null, core_set: Y, cap_character_id: Z, cap_full_items: 2, tank_cap_character_id: null, leveling_pattern: fast_8}
+        - {puuid: c, main_carry_character_id: W, secondary_carry_character_id: null, main_tank_character_id: null, core_set: "", cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: undetermined}
+        - {puuid: d, main_carry_character_id: null, secondary_carry_character_id: null, main_tank_character_id: null, core_set: "", cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: no_carry}
+        - {puuid: e, main_carry_character_id: V, secondary_carry_character_id: null, main_tank_character_id: null, core_set: "", cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: unclassified}
+        - {puuid: f, main_carry_character_id: R, secondary_carry_character_id: Q, main_tank_character_id: K, core_set: K + Q + R, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_5}
+        - {puuid: g, main_carry_character_id: P, secondary_carry_character_id: O, main_tank_character_id: null, core_set: O + P, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_5}
+        - {puuid: h, main_carry_character_id: P, secondary_carry_character_id: null, main_tank_character_id: null, core_set: P, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_6}
+        - {puuid: i, main_carry_character_id: P, secondary_carry_character_id: O, main_tank_character_id: null, core_set: O + P, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_6}
+        - {puuid: j, main_carry_character_id: AHRI, secondary_carry_character_id: null, main_tank_character_id: LEONA, core_set: AHRI + LEONA, cap_character_id: null, cap_full_items: null, tank_cap_character_id: MUNDO, leveling_pattern: fast_8}
+        - {puuid: k, main_carry_character_id: AHRI, secondary_carry_character_id: null, main_tank_character_id: LEONA, core_set: AHRI, cap_character_id: null, cap_full_items: null, tank_cap_character_id: MUNDO, leveling_pattern: fast_8}
 
   - name: comp_cores_standard_and_variants
     model: comp_cores

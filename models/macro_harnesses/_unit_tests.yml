@@ -39,3 +39,12 @@ unit_tests:
     expect:
       rows:
         - {match_id: PBE1_1}
+
+  - name: latest_raw_match_detail_pinned_patch
+    model: harness_latest_raw_match_detail
+    overrides:
+      vars: {harness_env: pbe, patch: "16.21"}
+    given: *matches
+    expect:
+      rows:
+        - {match_id: PBE1_2}

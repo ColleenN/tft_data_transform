@@ -15,7 +15,7 @@ on-run-start:
   - "{{ create_shop_spread_function() }}"
 
 vars:
-  use_pbe_data: True
+  use_pbe_data: False
   current_set: 19
 
 # These configurations specify where dbt should look for different types of files.

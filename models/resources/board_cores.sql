@@ -1,6 +1,9 @@
 -- A board's units split into its core and its cap, counting full items only
 -- (everything but loose components; emblems count). A unit is a tank when its
--- role is a tank role, and a carry otherwise, fighters included.
+-- role is a tank role, and a carry otherwise, fighters included. Hero
+-- augments turn some tanks into carries, and match data doesn't record
+-- augments, so a hero augment's unit holding var('core_min_full_items') or
+-- more carry items (crafted from no vest, belt or cloak) counts as a carry.
 --
 -- Comps have a core, plus carries they cap with when they have the resources
 -- to spare. Caps cost more than the core, so the cheapest carry with at least
@@ -37,18 +40,37 @@
 WITH unit_items AS (
     SELECT
         match_id, puuid, character_id, tier, unit_instance_index,
-        COUNTIF(IFNULL(num_components, 0) = 0) AS full_items
+        COUNTIF(IFNULL(num_components, 0) = 0) AS full_items,
+        COUNTIF(
+            IFNULL(num_craftables, 0) = 1
+            AND IFNULL(num_components, 0) = 0
+            AND IFNULL(num_vests, 0) + IFNULL(num_belts, 0) + IFNULL(num_cloaks, 0) = 0
+            AND IFNULL(num_pans, 0) + IFNULL(num_spats, 0) = 0
+        ) AS carry_items
     FROM {{ ref('seed_annotated_unit_items') }}
     GROUP BY match_id, puuid, character_id, tier, unit_instance_index
+),
+
+hero_units AS (
+    SELECT DISTINCT set_num, api_name
+    FROM {{ ref('set_hero_augment_units') }}
 ),
 
 itemized_units AS (
     SELECT
         units.match_id, units.puuid, units.character_id, units.tier, units.rarity AS cost,
         unit_items.full_items,
-        IF(units.role LIKE '%Tank%', 'tank', 'carry') AS side
+        IF(
+            units.role LIKE '%Tank%'
+            AND NOT (hero_units.api_name IS NOT NULL AND unit_items.carry_items >= {{ core_min_full_items }}),
+            'tank', 'carry'
+        ) AS side
     FROM            {{ ref('seed_annotated_units') }} AS units
         INNER JOIN  unit_items USING (match_id, puuid, character_id, tier, unit_instance_index)
+        INNER JOIN  {{ ref('seed_annotated_boards') }} AS boards USING (match_id, puuid)
+        LEFT JOIN   hero_units
+            ON hero_units.set_num = boards.tft_set_number
+            AND hero_units.api_name = units.character_id
     WHERE units.shop_unit AND unit_items.full_items > 0
 ),
 

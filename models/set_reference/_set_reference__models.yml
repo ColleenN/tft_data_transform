@@ -1,6 +1,47 @@
 version: 2
 
+models:
+  - name: set_hero_augment_units
+    description: >
+      Units a hero augment turns into a carry, per reference capture, from
+      either the augment (DA_SETT19_HEROAUGMENT) or the unit's hero form
+      (DA_SETT19_HEROAUGMENT_OVERRIDE), since a capture can be missing one.
+      augment_api_name and hero_form_api_name are null where it is.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [source_object, api_name]
+
 unit_tests:
+  - name: set_hero_augment_units_from_augments_or_hero_forms
+    model: set_hero_augment_units
+    given:
+      - input: source('tft_reference', 'augments')
+        rows:
+          - {source_object: a.gz, set_number: 19, item_api_name: DA_SETT19_HEROAUGMENT}
+          - {source_object: a.gz, set_number: 19, item_api_name: DA_ELISE19_HEROAUGMENT}
+          - {source_object: a.gz, set_number: 19, item_api_name: DA_NESTINGANVILS}
+          - {source_object: a.gz, set_number: 19, item_api_name: DA_NOBODY19_HEROAUGMENT}
+          # a.gz loaded again under another channel
+          - {source_object: a.gz, set_number: 19, item_api_name: DA_SETT19_HEROAUGMENT}
+      - input: source('tft_reference', 'units')
+        rows:
+          - {source_object: a.gz, set_number: 19, api_name: DA_SETT19}
+          - {source_object: a.gz, set_number: 19, api_name: DA_SETT19}
+          - {source_object: a.gz, set_number: 19, api_name: DA_SETT19_HEROAUGMENT_OVERRIDE}
+          - {source_object: a.gz, set_number: 19, api_name: DA_ELISE19}
+          - {source_object: a.gz, set_number: 19, api_name: DA_KENNEN19}
+          - {source_object: a.gz, set_number: 19, api_name: DA_KENNEN19_HEROAUGMENT_OVERRIDE}
+          - {source_object: a.gz, set_number: 19, api_name: DA_LILLIA19}
+          - {source_object: a.gz, set_number: 19, api_name: DA_LILLIA19_HEROAUGMENTOVERRIDE}
+          - {source_object: a.gz, set_number: 19, api_name: DA_JINX19}
+    expect:
+      rows:
+        - {source_object: a.gz, set_num: 19, api_name: DA_SETT19, augment_api_name: DA_SETT19_HEROAUGMENT, hero_form_api_name: DA_SETT19_HEROAUGMENT_OVERRIDE}
+        - {source_object: a.gz, set_num: 19, api_name: DA_ELISE19, augment_api_name: DA_ELISE19_HEROAUGMENT, hero_form_api_name: null}
+        - {source_object: a.gz, set_num: 19, api_name: DA_KENNEN19, augment_api_name: null, hero_form_api_name: DA_KENNEN19_HEROAUGMENT_OVERRIDE}
+        - {source_object: a.gz, set_num: 19, api_name: DA_LILLIA19, augment_api_name: null, hero_form_api_name: DA_LILLIA19_HEROAUGMENTOVERRIDE}
+
   - name: set_unit_traits_count_trait_units
     model: set_unit_traits
     given:

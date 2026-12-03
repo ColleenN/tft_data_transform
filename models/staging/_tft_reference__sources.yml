@@ -18,6 +18,8 @@ sources:
         description: One row per unit and trait it has on its own, without emblems.
       - name: trait_tiers
         description: One row per trait and tier.
+      - name: augments
+        description: Augments per set, one copy per loaded capture.
       - name: item_components
         description: One row per item and component, with how many of that component it takes.
       - name: loaded_captures

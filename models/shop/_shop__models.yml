@@ -143,7 +143,12 @@ models:
       can't supply the board: a unit needs more copies than its pool, or a
       tier can't be rolled at the board's levels. Granted units
       (board_shop_units) aren't costed; granted_units counts them. Boards
-      marked upgrade_augment have no row.
+      marked upgrade_augment have no row. The *_contested_* columns are the
+      same for one of two players who want the same board and alternate
+      shops, from board_tier_slots' slots_contested_*: NULL where the player
+      doesn't finish often enough to reach that percentile (the mean needs
+      it always to finish). contested_hit_chance is the player's chance of
+      finishing every tier at all.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

@@ -16,6 +16,10 @@
 -- tank is the board's best other tank costing under var('tank_cap_min_cost')
 -- (highest star, then cost), even though it holds none, so the board stays in
 -- its core's family.
+-- A 3-star unit costing var('three_star_cap_min_cost') or more with that many
+-- items is a cap too, usually on fast 8 and 9 boards, where it's most often
+-- the core's own main carry or tank. It stays in the core and also fills the
+-- cap (or tank cap) slot, ahead of any other cap there.
 --
 -- Within the core, the main unit on each side holds the most full items, and
 -- a second unit on that side with var('core_min_full_items') or more is its
@@ -73,7 +77,10 @@ slotted_units AS (
                 AND itemized_units.cost >= {{ var('tank_cap_min_cost', 5) }}
             THEN 'tank_cap'
             ELSE itemized_units.side
-        END AS slot
+        END AS slot,
+        itemized_units.tier >= 3
+            AND itemized_units.cost >= {{ var('three_star_cap_min_cost', 4) }}
+            AND itemized_units.full_items >= {{ core_min_full_items }} AS three_star_cap
     FROM            itemized_units
         LEFT JOIN   core_costs USING (match_id, puuid)
 ),
@@ -130,8 +137,25 @@ tanks AS (
             AND core_tanks.slot = 'tank'
     WHERE core_tanks.match_id IS NULL
 ),
-caps AS (SELECT match_id, puuid, top_units FROM ranked WHERE slot = 'cap'),
-tank_caps AS (SELECT match_id, puuid, top_units FROM ranked WHERE slot = 'tank_cap')
+cap_slots AS (
+    SELECT
+        match_id, puuid,
+        CASE
+            WHEN slot IN ('cap', 'tank_cap') THEN slot
+            WHEN three_star_cap THEN IF(side = 'tank', 'tank_cap', 'cap')
+        END AS cap_slot,
+        ARRAY_AGG(
+            STRUCT(character_id, cost, tier, full_items)
+            ORDER BY three_star_cap DESC, full_items DESC, tier DESC, cost DESC, character_id
+            LIMIT 1
+        ) AS top_units
+    FROM slotted_units
+    WHERE slot IN ('cap', 'tank_cap') OR three_star_cap
+    GROUP BY match_id, puuid, cap_slot
+),
+
+caps AS (SELECT match_id, puuid, top_units FROM cap_slots WHERE cap_slot = 'cap'),
+tank_caps AS (SELECT match_id, puuid, top_units FROM cap_slots WHERE cap_slot = 'tank_cap')
 
 SELECT
     boards.match_id,

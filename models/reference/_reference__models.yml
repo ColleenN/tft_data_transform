@@ -95,6 +95,8 @@ unit_tests:
           - {source_object: a.gz, set_number: 19, item_api_name: DA_BFSWORD, num_craftables: 0}
           - {source_object: a.gz, set_number: 19, item_api_name: DA_INFINITYEDGE, num_craftables: 1}
           - {source_object: b.gz, set_number: 19, item_api_name: DA_INFINITYEDGE, num_craftables: 1}
+          # b.gz loaded again under another channel
+          - {source_object: b.gz, set_number: 19, item_api_name: DA_INFINITYEDGE, num_craftables: 1}
       - input: source('tft_reference', 'item_types')
         rows:
           - {source_object: a.gz, set_number: 19, item_api_name: DA_PENTAKILL19_EMBLEM, item_type: emblem}
@@ -105,6 +107,8 @@ unit_tests:
           - {source_object: a.gz, set_number: 19, item_api_name: DA_PENTAKILL19_EMBLEM, component: sword, count: 1}
           - {source_object: a.gz, set_number: 19, item_api_name: DA_BFSWORD, component: sword, count: 1}
           - {source_object: a.gz, set_number: 19, item_api_name: DA_INFINITYEDGE, component: sword, count: 2}
+          - {source_object: b.gz, set_number: 19, item_api_name: DA_INFINITYEDGE, component: sword, count: 1}
+          - {source_object: b.gz, set_number: 19, item_api_name: DA_INFINITYEDGE, component: gloves, count: 1}
           - {source_object: b.gz, set_number: 19, item_api_name: DA_INFINITYEDGE, component: sword, count: 1}
           - {source_object: b.gz, set_number: 19, item_api_name: DA_INFINITYEDGE, component: gloves, count: 1}
     expect:

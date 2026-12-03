@@ -1,3 +1,6 @@
+-- One capture can be loaded under more than one channel (pbe-manual as live,
+-- say), so each source is taken once per capture.
+
 {% set type_columns = {
     'artifact': 'num_artifacts',
     'radiant': 'num_radiants',
@@ -26,7 +29,10 @@ WITH types AS (
         {% for item_type, column in type_columns.items() %}
         COUNTIF(item_type = '{{ item_type }}') AS {{ column }}{{ ',' if not loop.last }}
         {% endfor %}
-    FROM {{ source('tft_reference', 'item_types') }}
+    FROM (
+        SELECT DISTINCT source_object, set_number, item_api_name, item_type
+        FROM {{ source('tft_reference', 'item_types') }}
+    )
     GROUP BY source_object, set_number, item_api_name
 ),
 
@@ -36,7 +42,10 @@ components AS (
         {% for component, column in component_columns.items() %}
         SUM(IF(component = '{{ component }}', count, 0)) AS {{ column }}{{ ',' if not loop.last }}
         {% endfor %}
-    FROM {{ source('tft_reference', 'item_components') }}
+    FROM (
+        SELECT DISTINCT source_object, set_number, item_api_name, component, count
+        FROM {{ source('tft_reference', 'item_components') }}
+    )
     GROUP BY source_object, set_number, item_api_name
 )
 
@@ -55,3 +64,7 @@ SELECT
 FROM            {{ source('tft_reference', 'items') }} AS items
     LEFT JOIN   types USING (source_object, set_number, item_api_name)
     LEFT JOIN   components USING (source_object, set_number, item_api_name)
+QUALIFY ROW_NUMBER() OVER (
+    PARTITION BY items.source_object, items.set_number, items.item_api_name
+    ORDER BY items.channel
+) = 1

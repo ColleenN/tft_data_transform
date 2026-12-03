@@ -26,6 +26,8 @@ unit_tests:
           - {source_object: a.gz, set_number: 16, api_name: TFT16_JINX, cost: 3, shop_unit: true, unlockable: null, unlock_condition: null}
           - {source_object: b.gz, set_number: 16, api_name: TFT16_GALIO, cost: 5, shop_unit: false, unlockable: null, unlock_condition: null}
           - {source_object: c.gz, set_number: 19, api_name: DA_JINX19, cost: 2, shop_unit: true, unlockable: true, unlock_condition: 3 items on an Ionic Spark or Hitmaker champion}
+          # c.gz loaded again under another channel
+          - {source_object: c.gz, set_number: 19, api_name: DA_JINX19, cost: 2, shop_unit: true, unlockable: true, unlock_condition: 3 items on an Ionic Spark or Hitmaker champion}
       - input: ref('seed_unit_overrides')
         rows:
           - {set_num: 16, api_name: TFT16_GALIO, shop_gold_cost: null, num_board_slots: 0}

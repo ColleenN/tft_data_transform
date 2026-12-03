@@ -1,8 +1,9 @@
 -- Units' innate traits per reference capture. num_trait_units counts the
 -- units holding each trait in that capture, so unique (single-unit) traits
--- can be told apart from traits units share.
+-- can be told apart from traits units share. A capture loaded under more than
+-- one channel is taken once.
 
-SELECT
+SELECT DISTINCT
     source_object,
     set_number AS set_num,
     api_name,

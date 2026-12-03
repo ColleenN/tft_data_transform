@@ -55,7 +55,10 @@ models:
     description: >
       Each board's core and cap, counting full items only (everything but
       loose components; emblems count). Tanks are units with a tank role;
-      every other unit, fighters included, is a carry. The cheapest carry
+      every other unit, fighters included, is a carry. A hero augment's unit
+      (set_hero_augment_units) holding var('core_min_full_items') or more
+      carry items (crafted from no vest, belt or cloak) is a carry too, since
+      match data doesn't record augments. The cheapest carry
       with var('core_min_full_items') (2) or more full items sets the core's
       cost; a carry with that many items that costs more, and at least
       var('cap_min_cost') (4), is a cap, and the cap with the most items is
@@ -319,6 +322,16 @@ unit_tests:
           - {match_id: PBE1_1, puuid: i, character_id: P, tier: 3, unit_instance_index: 1, num_components: 0}
           - {match_id: PBE1_1, puuid: i, character_id: O, tier: 2, unit_instance_index: 1, num_components: 0}
           - {match_id: PBE1_1, puuid: i, character_id: O, tier: 2, unit_instance_index: 1, num_components: 0}
+          # l: hero tank H holds 2 carry items, so it's the 2-cost core carry and 5-cost G is a cap
+          - {match_id: PBE1_1, puuid: l, character_id: H, tier: 3, unit_instance_index: 1, num_components: 0, num_craftables: 1, num_swords: 1, num_bows: 1}
+          - {match_id: PBE1_1, puuid: l, character_id: H, tier: 3, unit_instance_index: 1, num_components: 0, num_craftables: 1, num_rods: 1, num_tears: 1}
+          - {match_id: PBE1_1, puuid: l, character_id: G, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: l, character_id: G, tier: 2, unit_instance_index: 1, num_components: 0}
+          # m: hero tank H holds tank items, so it stays a tank
+          - {match_id: PBE1_1, puuid: m, character_id: H, tier: 3, unit_instance_index: 1, num_components: 0, num_craftables: 1, num_vests: 1, num_cloaks: 1}
+          - {match_id: PBE1_1, puuid: m, character_id: H, tier: 3, unit_instance_index: 1, num_components: 0, num_craftables: 1, num_swords: 1, num_belts: 1}
+          - {match_id: PBE1_1, puuid: m, character_id: G, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: m, character_id: G, tier: 2, unit_instance_index: 1, num_components: 0}
       - input: ref('seed_annotated_units')
         rows:
           - {match_id: PBE1_1, puuid: a, character_id: X, tier: 3, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicCaster, shop_unit: true}
@@ -348,6 +361,10 @@ unit_tests:
           - {match_id: PBE1_1, puuid: h, character_id: O, tier: 3, unit_instance_index: 1, rarity: 1, role: DA_Role_MagicCaster, shop_unit: true}
           - {match_id: PBE1_1, puuid: i, character_id: P, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, shop_unit: true}
           - {match_id: PBE1_1, puuid: i, character_id: O, tier: 2, unit_instance_index: 1, rarity: 1, role: DA_Role_MagicCaster, shop_unit: true}
+          - {match_id: PBE1_1, puuid: l, character_id: H, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_AttackTank, shop_unit: true}
+          - {match_id: PBE1_1, puuid: l, character_id: G, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_MagicCaster, shop_unit: true}
+          - {match_id: PBE1_1, puuid: m, character_id: H, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_AttackTank, shop_unit: true}
+          - {match_id: PBE1_1, puuid: m, character_id: G, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_MagicCaster, shop_unit: true}
       - input: ref('seed_annotated_boards')
         rows:
           - {match_id: PBE1_1, puuid: a, tft_set_number: 19, last_round: 26}
@@ -361,6 +378,12 @@ unit_tests:
           - {match_id: PBE1_1, puuid: g, tft_set_number: 19, last_round: 26}
           - {match_id: PBE1_1, puuid: h, tft_set_number: 19, last_round: 26}
           - {match_id: PBE1_1, puuid: i, tft_set_number: 19, last_round: 26}
+          - {match_id: PBE1_1, puuid: l, tft_set_number: 19, last_round: 26}
+          - {match_id: PBE1_1, puuid: m, tft_set_number: 19, last_round: 26}
+      - input: ref('set_hero_augment_units')
+        rows:
+          - {source_object: a.gz, set_num: 19, augment_api_name: H_HEROAUGMENT, api_name: H}
+          - {source_object: b.gz, set_num: 19, augment_api_name: H_HEROAUGMENT, api_name: H}
       - input: ref('seed_round_schedule')
         rows:
           - {set_num: 19, round_num: 14, stage: 3}
@@ -371,6 +394,7 @@ unit_tests:
           - {set_num: 19, carry_cost: 2, leveling_pattern: reroll_6}
           - {set_num: 19, carry_cost: 3, leveling_pattern: reroll_7}
           - {set_num: 19, carry_cost: 4, leveling_pattern: fast_8}
+          - {set_num: 19, carry_cost: 5, leveling_pattern: fast_9}
     expect:
       rows:
         - {puuid: a, main_carry_character_id: X, secondary_carry_character_id: null, main_tank_character_id: T, core_set: T + X, cap_character_id: Y, cap_full_items: 2, tank_cap_character_id: null, leveling_pattern: reroll_7}
@@ -384,6 +408,8 @@ unit_tests:
         - {puuid: i, main_carry_character_id: P, secondary_carry_character_id: O, main_tank_character_id: null, core_set: O + P, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_6}
         - {puuid: j, main_carry_character_id: AHRI, secondary_carry_character_id: null, main_tank_character_id: LEONA, core_set: AHRI + LEONA, cap_character_id: null, cap_full_items: null, tank_cap_character_id: MUNDO, leveling_pattern: fast_8}
         - {puuid: k, main_carry_character_id: AHRI, secondary_carry_character_id: null, main_tank_character_id: LEONA, core_set: AHRI, cap_character_id: null, cap_full_items: null, tank_cap_character_id: MUNDO, leveling_pattern: fast_8}
+        - {puuid: l, main_carry_character_id: H, secondary_carry_character_id: null, main_tank_character_id: null, core_set: H, cap_character_id: G, cap_full_items: 2, tank_cap_character_id: null, leveling_pattern: reroll_6}
+        - {puuid: m, main_carry_character_id: G, secondary_carry_character_id: null, main_tank_character_id: H, core_set: G + H, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: fast_9}
 
   - name: comp_cores_standard_and_variants
     model: comp_cores

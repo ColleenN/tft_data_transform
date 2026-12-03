@@ -1,6 +1,35 @@
 version: 2
 
+models:
+  - name: set_hero_augment_units
+    description: >
+      The unit each hero augment turns into a carry, per reference capture,
+      matched by name (DA_SETT19_HEROAUGMENT is DA_SETT19's).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [source_object, augment_api_name]
+
 unit_tests:
+  - name: set_hero_augment_units_match_by_name
+    model: set_hero_augment_units
+    given:
+      - input: source('tft_reference', 'augments')
+        rows:
+          - {source_object: a.gz, set_number: 19, item_api_name: DA_SETT19_HEROAUGMENT}
+          - {source_object: a.gz, set_number: 19, item_api_name: DA_NESTINGANVILS}
+          - {source_object: a.gz, set_number: 19, item_api_name: DA_NOBODY19_HEROAUGMENT}
+          # a.gz loaded again under another channel
+          - {source_object: a.gz, set_number: 19, item_api_name: DA_SETT19_HEROAUGMENT}
+      - input: source('tft_reference', 'units')
+        rows:
+          - {source_object: a.gz, set_number: 19, api_name: DA_SETT19}
+          - {source_object: a.gz, set_number: 19, api_name: DA_SETT19}
+          - {source_object: a.gz, set_number: 19, api_name: DA_JINX19}
+    expect:
+      rows:
+        - {source_object: a.gz, set_num: 19, augment_api_name: DA_SETT19_HEROAUGMENT, api_name: DA_SETT19}
+
   - name: set_unit_traits_count_trait_units
     model: set_unit_traits
     given:

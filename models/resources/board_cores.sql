@@ -27,9 +27,11 @@
 -- stars (costs up to var('reroll_max_cost')), its cost sets the pattern.
 -- Before var('leveling_pattern_from_stage'), nearly every board itemizes
 -- cheap units, so the pattern is undetermined.
--- A board with a 3-star shop unit costing var('three_star_high_cost_min_cost')
--- or more, itemized or not, is three_star_high_cost whatever its carry: those
--- units nearly always win, so they'd skew any pattern they landed in.
+--
+-- A 3-star shop unit costing var('three_star_cap_min_cost') or more is a cap
+-- option of its own, usually on fast 8 and 9 boards, and nearly always wins.
+-- It's the three-star cap, itemized or not and whatever its role, and the
+-- board keeps its core's pattern.
 
 {% set core_min_full_items = var('core_min_full_items', 2) %}
 
@@ -136,10 +138,17 @@ tanks AS (
 caps AS (SELECT match_id, puuid, top_units FROM ranked WHERE slot = 'cap'),
 tank_caps AS (SELECT match_id, puuid, top_units FROM ranked WHERE slot = 'tank_cap'),
 
-three_star_high_cost AS (
-    SELECT DISTINCT match_id, puuid
+three_star_caps AS (
+    SELECT
+        match_id, puuid,
+        ARRAY_AGG(
+            STRUCT(character_id, rarity AS cost)
+            ORDER BY rarity DESC, character_id
+            LIMIT 1
+        )[OFFSET(0)] AS unit
     FROM {{ ref('seed_annotated_units') }}
-    WHERE shop_unit AND tier >= 3 AND rarity >= {{ var('three_star_high_cost_min_cost', 4) }}
+    WHERE shop_unit AND tier >= 3 AND rarity >= {{ var('three_star_cap_min_cost', 4) }}
+    GROUP BY match_id, puuid
 )
 
 SELECT
@@ -166,9 +175,10 @@ SELECT
     tank_cap_units.top_units[SAFE_OFFSET(0)].cost AS tank_cap_cost,
     tank_cap_units.top_units[SAFE_OFFSET(0)].tier AS tank_cap_tier,
     tank_cap_units.top_units[SAFE_OFFSET(0)].full_items AS tank_cap_full_items,
+    three_star_caps.unit.character_id AS three_star_cap_character_id,
+    three_star_caps.unit.cost AS three_star_cap_cost,
     CASE
         WHEN schedule.stage < {{ var('leveling_pattern_from_stage', 4) }} THEN 'undetermined'
-        WHEN three_star_high_cost.match_id IS NOT NULL THEN 'three_star_high_cost'
         WHEN carry_units.top_units IS NULL THEN 'no_carry'
         ELSE IFNULL(patterns.leveling_pattern, 'unclassified')
     END AS leveling_pattern
@@ -179,7 +189,7 @@ FROM            {{ ref('seed_annotated_boards') }} AS boards
     LEFT JOIN   tank_caps AS tank_cap_units USING (match_id, puuid)
     LEFT JOIN   core_units USING (match_id, puuid)
     LEFT JOIN   core_costs USING (match_id, puuid)
-    LEFT JOIN   three_star_high_cost USING (match_id, puuid)
+    LEFT JOIN   three_star_caps USING (match_id, puuid)
     LEFT JOIN   {{ ref('seed_round_schedule') }} AS schedule
         ON schedule.set_num = boards.tft_set_number
         AND schedule.round_num = boards.last_round

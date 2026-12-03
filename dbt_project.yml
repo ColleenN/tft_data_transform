@@ -85,6 +85,14 @@ seeds:
         set_num: int64
         carry_cost: int64
         leveling_pattern: string
+    seed_patch_labels:
+      +column_types:
+        set_num: int64
+        channel: string
+        patch: string
+        from_revision: int64
+        patch_label: string
+        note: string
     seed_round_schedule:
       +column_types:
         set_num: int64

@@ -14,8 +14,10 @@ models:
       before the game started; its reference is the newest capture of the same
       channel and set at or before that revision. PBE matches with no such
       capture fall back to the set's oldest capture. reference_match is exact,
-      earlier_build, oldest_snapshot, or NULL when nothing applies. patch is
-      the deployed build's patch, or the capture's when no deploy is known.
+      earlier_build, oldest_snapshot, or NULL when nothing applies. base_patch
+      is the deployed build's patch, or the capture's when no deploy is known;
+      patch is the same, except that builds from a seed_patch_labels revision
+      on carry that row's label (19.1b) instead.
     columns:
       - name: match_id
         data_tests:
@@ -77,14 +79,19 @@ unit_tests:
           - {channel: pbe, set_number: 19, revision: 6018196, patch: "19.1", source_object: c.gz}
           - {channel: live, set_number: 19, revision: 7500000, patch: "19.2", source_object: live.gz}
           - {channel: live, set_number: 17, revision: null, patch: "16.22", source_object: old.gz}
+      - input: ref('seed_patch_labels')
+        rows:
+          # builds from 6020000 on are 19.1b
+          - {set_num: 19, channel: pbe, patch: "19.1", from_revision: 6020000, patch_label: 19.1b}
+          - {set_num: 19, channel: pbe, patch: "19.1", from_revision: 6050000, patch_label: 19.1c}
     expect:
       rows:
-        - {match_id: PBE1_1, client_revision: null, patch: "19.1", reference_revision: 6014015, reference_source_object: a.gz, reference_match: oldest_snapshot}
-        - {match_id: PBE1_2, client_revision: 5986652, patch: "19.1", reference_revision: 6014015, reference_source_object: a.gz, reference_match: oldest_snapshot}
-        - {match_id: PBE1_3, client_revision: 6014015, patch: "19.1", reference_revision: 6014015, reference_source_object: a.gz, reference_match: exact}
-        - {match_id: PBE1_4, client_revision: 6020000, patch: "19.1", reference_revision: 6018196, reference_source_object: c.gz, reference_match: earlier_build}
-        - {match_id: PBE1_5, client_revision: 6014015, patch: "19.1", reference_revision: null, reference_source_object: null, reference_match: null}
-        - {match_id: NA1_1, client_revision: 7000000, patch: "18.7", reference_revision: null, reference_source_object: null, reference_match: null}
+        - {match_id: PBE1_1, client_revision: null, patch: "19.1", base_patch: "19.1", reference_revision: 6014015, reference_source_object: a.gz, reference_match: oldest_snapshot}
+        - {match_id: PBE1_2, client_revision: 5986652, patch: "19.1", base_patch: "19.1", reference_revision: 6014015, reference_source_object: a.gz, reference_match: oldest_snapshot}
+        - {match_id: PBE1_3, client_revision: 6014015, patch: "19.1", base_patch: "19.1", reference_revision: 6014015, reference_source_object: a.gz, reference_match: exact}
+        - {match_id: PBE1_4, client_revision: 6020000, patch: 19.1b, base_patch: "19.1", reference_revision: 6018196, reference_source_object: c.gz, reference_match: earlier_build}
+        - {match_id: PBE1_5, client_revision: 6014015, patch: "19.1", base_patch: "19.1", reference_revision: null, reference_source_object: null, reference_match: null}
+        - {match_id: NA1_1, client_revision: 7000000, patch: "18.7", base_patch: "18.7", reference_revision: null, reference_source_object: null, reference_match: null}
 
   - name: reference_items_counts
     model: reference_items

@@ -46,15 +46,16 @@ oldest AS (
     SELECT channel, set_number, revision, patch, source_object
     FROM snapshots
     QUALIFY ROW_NUMBER() OVER (PARTITION BY channel, set_number ORDER BY revision) = 1
-)
+),
 
-SELECT
+resolved AS (
+    SELECT
     matches.match_id,
     matches.tft_set_number,
     matches.channel,
     matches.game_start,
     matches.revision AS client_revision,
-    COALESCE(matches.patch, found.patch, oldest.patch) AS patch,
+    COALESCE(matches.patch, found.patch, oldest.patch) AS base_patch,
     COALESCE(found.revision, oldest.revision) AS reference_revision,
     COALESCE(found.source_object, oldest.source_object) AS reference_source_object,
     CASE
@@ -69,3 +70,25 @@ FROM            match_revisions AS matches
         AND matches.channel = 'pbe'
         AND oldest.channel = matches.channel
         AND oldest.set_number = matches.tft_set_number
+)
+
+-- A mid-patch release (19.1b, say) keeps its patch number in the deploy data,
+-- so seed_patch_labels relabels matches from its first revision on.
+SELECT
+    resolved.match_id,
+    resolved.tft_set_number,
+    resolved.channel,
+    resolved.game_start,
+    resolved.client_revision,
+    COALESCE(labels.patch_label, resolved.base_patch) AS patch,
+    resolved.base_patch,
+    resolved.reference_revision,
+    resolved.reference_source_object,
+    resolved.reference_match
+FROM            resolved
+    LEFT JOIN   {{ ref('seed_patch_labels') }} AS labels
+        ON labels.set_num = resolved.tft_set_number
+        AND labels.channel = resolved.channel
+        AND labels.patch = resolved.base_patch
+        AND labels.from_revision <= resolved.client_revision
+QUALIFY ROW_NUMBER() OVER (PARTITION BY resolved.match_id ORDER BY labels.from_revision DESC) = 1

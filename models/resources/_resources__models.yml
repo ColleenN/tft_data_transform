@@ -56,7 +56,8 @@ models:
       Each board's core and cap, counting full items only (everything but
       loose components; emblems count). Tanks are units with a tank role;
       every other unit, fighters included, is a carry. A hero augment's unit
-      (set_hero_augment_units) holding var('core_min_full_items') or more
+      (set_hero_augment_units, from the augment or the unit's hero form)
+      holding var('core_min_full_items') or more
       carry items (crafted from no vest, belt or cloak) is a carry too, since
       match data doesn't record augments. The cheapest carry
       with var('core_min_full_items') (2) or more full items sets the core's
@@ -382,8 +383,8 @@ unit_tests:
           - {match_id: PBE1_1, puuid: m, tft_set_number: 19, last_round: 26}
       - input: ref('set_hero_augment_units')
         rows:
-          - {source_object: a.gz, set_num: 19, augment_api_name: H_HEROAUGMENT, api_name: H}
-          - {source_object: b.gz, set_num: 19, augment_api_name: H_HEROAUGMENT, api_name: H}
+          - {source_object: a.gz, set_num: 19, api_name: H, augment_api_name: H_HEROAUGMENT, hero_form_api_name: null}
+          - {source_object: b.gz, set_num: 19, api_name: H, augment_api_name: H_HEROAUGMENT, hero_form_api_name: null}
       - input: ref('seed_round_schedule')
         rows:
           - {set_num: 19, round_num: 14, stage: 3}

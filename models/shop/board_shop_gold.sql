@@ -13,9 +13,12 @@
 -- applies tier by tier, so the whole board is somewhat less likely than that
 -- to be hit. Units given straight to the player (board_shop_units) aren't
 -- costed, and boards with the all-4-star augment (upgrade_augment) are left
--- out. NULL when the shop can't supply the board.
+-- out. NULL when the shop can't supply the board. The *_contested_* columns
+-- are the same for one of two players who want the same board and alternate
+-- shops (board_tier_slots' slots_contested_*); contested_hit_chance is that
+-- player's chance of finishing every tier at all.
 
-{% set targets = ['mean', 'p50', 'p80'] %}
+{% set targets = ['mean', 'p50', 'p80', 'contested_mean', 'contested_p50', 'contested_p80'] %}
 {% set roll_cost = 2 %}
 
 -- shop_spread reads odds by position: levels 1 to 10, tiers 1 to 5 within each.
@@ -74,7 +77,8 @@ needs AS (
             CAST(IFNULL(MAX(IF(slots.shop_tier = {{ tier }}, GREATEST(slots.slots_{{ target }} - IFNULL(natural_slots.slots, 0), 0), NULL)), 0) AS FLOAT64){{ "," if not loop.last }}
             {%- endfor %}
         ] AS need_{{ target }}{{ "," if not loop.last }}
-        {%- endfor %}
+        {%- endfor %},
+        IF(LOGICAL_OR(slots.contested_hit_chance = 0), 0, EXP(SUM(SAFE.LN(slots.contested_hit_chance)))) AS contested_hit_chance
     FROM            {{ ref('board_tier_slots') }} AS slots
         LEFT JOIN   natural_slots USING (match_id, puuid, shop_tier)
     GROUP BY slots.match_id, slots.puuid
@@ -92,7 +96,7 @@ unit_gold AS (
 
 spreads AS (
     SELECT
-        needs.match_id, needs.puuid, boards.level, boards.target_level,
+        needs.match_id, needs.puuid, boards.level, boards.target_level, needs.contested_hit_chance,
         {%- for target in targets %}
         IF(needs.impossible_{{ target }}, NULL, {{ shop_spread_function() }}(
             needs.need_{{ target }}, odds.odds,
@@ -125,7 +129,8 @@ SELECT
     spreads.spread_free_mean.shops AS paid_shops_free_mean,
     spreads.spread_free_mean.shops_by_level AS paid_shops_by_level_free_mean,
     unit_gold.unit_gold + IFNULL(xp_gold.xp_gold, 0) + {{ roll_cost }} * spreads.spread_free_mean.shops AS gold_free_mean,
-    {{ roll_cost }} * (spreads.spread_mean.shops - spreads.spread_free_mean.shops) AS gold_saved_free_mean
+    {{ roll_cost }} * (spreads.spread_mean.shops - spreads.spread_free_mean.shops) AS gold_saved_free_mean,
+    spreads.contested_hit_chance
 FROM            spreads
     INNER JOIN  unit_gold USING (match_id, puuid)
     LEFT JOIN   natural_shops USING (match_id, puuid)

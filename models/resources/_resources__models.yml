@@ -63,17 +63,16 @@ models:
       costs more than the core and at least var('tank_cap_min_cost') (5)
       is a tank cap (tank_cap_character_id), and other tanks are core. When
       the tank cap holds every tank item, the main tank is the board's best
-      unitemized tank costing under that (highest star, then cost). In
+      unitemized tank costing under that (highest star, then cost). A
+      3-star unit costing var('three_star_cap_min_cost') (4) or more with
+      var('core_min_full_items') or more items is also a cap (or tank cap),
+      ahead of any other: usually the core's own main carry or tank, so it
+      stays in the core and keeps the board's family and pattern. In
       the core, the main unit on each side holds the
       most full items (ties go to star level, then cost) and a second unit
       with var('core_min_full_items') or more is the secondary.
       core_character_ids lists every core unit with that many items, and
-      core_set joins them into one key. A 3-star shop unit costing
-      var('three_star_cap_min_cost') (4) or more, itemized or not and of
-      any role, is the three-star cap (three_star_cap_character_id, the
-      priciest if there are several): a cap option of its own, usually on
-      fast 8 and 9 boards, that nearly always wins. It doesn't change the
-      board's leveling pattern.
+      core_set joins them into one key.
       leveling_pattern comes from the main core carry's cost, or from a
       cheaper core carry at 3 stars costing up to var('reroll_max_cost') (3),
       since a reroll's items go to whichever carry reached 3 stars first: undetermined

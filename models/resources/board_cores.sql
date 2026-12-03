@@ -16,6 +16,10 @@
 -- tank is the board's best other tank costing under var('tank_cap_min_cost')
 -- (highest star, then cost), even though it holds none, so the board stays in
 -- its core's family.
+-- A 3-star unit costing var('three_star_cap_min_cost') or more with that many
+-- items is a cap too, usually on fast 8 and 9 boards, where it's most often
+-- the core's own main carry or tank. It stays in the core and also fills the
+-- cap (or tank cap) slot, ahead of any other cap there.
 --
 -- Within the core, the main unit on each side holds the most full items, and
 -- a second unit on that side with var('core_min_full_items') or more is its
@@ -27,11 +31,6 @@
 -- stars (costs up to var('reroll_max_cost')), its cost sets the pattern.
 -- Before var('leveling_pattern_from_stage'), nearly every board itemizes
 -- cheap units, so the pattern is undetermined.
---
--- A 3-star shop unit costing var('three_star_cap_min_cost') or more is a cap
--- option of its own, usually on fast 8 and 9 boards, and nearly always wins.
--- It's the three-star cap, itemized or not and whatever its role, and the
--- board keeps its core's pattern.
 
 {% set core_min_full_items = var('core_min_full_items', 2) %}
 
@@ -78,7 +77,10 @@ slotted_units AS (
                 AND itemized_units.cost >= {{ var('tank_cap_min_cost', 5) }}
             THEN 'tank_cap'
             ELSE itemized_units.side
-        END AS slot
+        END AS slot,
+        itemized_units.tier >= 3
+            AND itemized_units.cost >= {{ var('three_star_cap_min_cost', 4) }}
+            AND itemized_units.full_items >= {{ core_min_full_items }} AS three_star_cap
     FROM            itemized_units
         LEFT JOIN   core_costs USING (match_id, puuid)
 ),
@@ -135,21 +137,25 @@ tanks AS (
             AND core_tanks.slot = 'tank'
     WHERE core_tanks.match_id IS NULL
 ),
-caps AS (SELECT match_id, puuid, top_units FROM ranked WHERE slot = 'cap'),
-tank_caps AS (SELECT match_id, puuid, top_units FROM ranked WHERE slot = 'tank_cap'),
-
-three_star_caps AS (
+cap_slots AS (
     SELECT
         match_id, puuid,
+        CASE
+            WHEN slot IN ('cap', 'tank_cap') THEN slot
+            WHEN three_star_cap THEN IF(side = 'tank', 'tank_cap', 'cap')
+        END AS cap_slot,
         ARRAY_AGG(
-            STRUCT(character_id, rarity AS cost)
-            ORDER BY rarity DESC, character_id
+            STRUCT(character_id, cost, tier, full_items)
+            ORDER BY three_star_cap DESC, full_items DESC, tier DESC, cost DESC, character_id
             LIMIT 1
-        )[OFFSET(0)] AS unit
-    FROM {{ ref('seed_annotated_units') }}
-    WHERE shop_unit AND tier >= 3 AND rarity >= {{ var('three_star_cap_min_cost', 4) }}
-    GROUP BY match_id, puuid
-)
+        ) AS top_units
+    FROM slotted_units
+    WHERE slot IN ('cap', 'tank_cap') OR three_star_cap
+    GROUP BY match_id, puuid, cap_slot
+),
+
+caps AS (SELECT match_id, puuid, top_units FROM cap_slots WHERE cap_slot = 'cap'),
+tank_caps AS (SELECT match_id, puuid, top_units FROM cap_slots WHERE cap_slot = 'tank_cap')
 
 SELECT
     boards.match_id,
@@ -175,8 +181,6 @@ SELECT
     tank_cap_units.top_units[SAFE_OFFSET(0)].cost AS tank_cap_cost,
     tank_cap_units.top_units[SAFE_OFFSET(0)].tier AS tank_cap_tier,
     tank_cap_units.top_units[SAFE_OFFSET(0)].full_items AS tank_cap_full_items,
-    three_star_caps.unit.character_id AS three_star_cap_character_id,
-    three_star_caps.unit.cost AS three_star_cap_cost,
     CASE
         WHEN schedule.stage < {{ var('leveling_pattern_from_stage', 4) }} THEN 'undetermined'
         WHEN carry_units.top_units IS NULL THEN 'no_carry'
@@ -189,7 +193,6 @@ FROM            {{ ref('seed_annotated_boards') }} AS boards
     LEFT JOIN   tank_caps AS tank_cap_units USING (match_id, puuid)
     LEFT JOIN   core_units USING (match_id, puuid)
     LEFT JOIN   core_costs USING (match_id, puuid)
-    LEFT JOIN   three_star_caps USING (match_id, puuid)
     LEFT JOIN   {{ ref('seed_round_schedule') }} AS schedule
         ON schedule.set_num = boards.tft_set_number
         AND schedule.round_num = boards.last_round

@@ -1,13 +1,14 @@
 -- Units per reference capture, with hand-maintained corrections from
 -- seed_unit_overrides applied on top. Downstream models use this instead of
--- the reference table, so no model needs a set-specific literal.
+-- the reference table, so no model needs a set-specific literal. A capture
+-- loaded under more than one channel is taken once.
 --
 -- Overrides are keyed by set, so each applies to every capture of its set. A
 -- FULL OUTER JOIN keeps units that exist only in the overrides (for example
 -- unlockable units the reference data doesn't list).
 
 WITH generated AS (
-    SELECT source_object, set_number AS set_num, api_name, name, cost, role, shop_unit, unlockable, unlock_condition
+    SELECT DISTINCT source_object, set_number AS set_num, api_name, name, cost, role, shop_unit, unlockable, unlock_condition
     FROM {{ source('tft_reference', 'units') }}
 ),
 

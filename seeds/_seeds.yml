@@ -1,6 +1,18 @@
 version: 2
 
 seeds:
+  - name: seed_patch_labels
+    description: >
+      Mid-patch releases (B patches and the like) that keep the same patch
+      number in the client's deploy data. Matches on a channel's builds from
+      from_revision on are labeled patch_label instead of patch, so the models
+      compare them separately; the newest row at or below a match's revision
+      wins.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [set_num, channel, patch, from_revision]
+
   - name: seed_level_costs
     description: >
       XP needed to reach each level from the one below it (cost) and in total

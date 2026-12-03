@@ -40,7 +40,14 @@ models:
       the tier_slots function (macros/tier_slots_function.sql). NULL when a
       unit needs more copies than its pool holds, which the shop alone can't
       supply. Slots of a tier, not shops: how many shops that takes depends
-      on the level they're rolled at.
+      on the level they're rolled at. The slots_contested_* columns are the
+      same for one of two players who want the same board and alternate
+      shops, each buying every copy it still needs, from the
+      contested_tier_slots function (macros/contested_tier_slots_function.sql).
+      Two such players can need more copies between them than the pool
+      holds; contested_hit_chance is the chance the player finishes the tier
+      at all, and a contested percentile it doesn't reach is NULL, as is
+      slots_contested_mean unless that chance is 1.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -48,6 +55,16 @@ models:
       - dbt_utils.expression_is_true:
           arguments:
             expression: "slots_p50 <= slots_p80"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "slots_contested_p50 >= slots_p50 - 0.01"
+          config:
+            where: "slots_contested_p50 IS NOT NULL"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "contested_hit_chance BETWEEN 0 AND 1"
+          config:
+            where: "contested_hit_chance IS NOT NULL"
 
   - name: round_passive_levels
     description: >

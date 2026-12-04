@@ -39,6 +39,12 @@
 -- stars (costs up to var('reroll_max_cost')), its cost sets the pattern.
 -- Before var('leveling_pattern_from_stage'), nearly every board itemizes
 -- cheap units, so the pattern is undetermined.
+--
+-- Which carry holds the most items depends on which reached its target star
+-- level first, so the target-star set (core units at their target star level
+-- holding any full item) describes the comp better than the itemized core:
+-- 3 stars for costs up to var('reroll_max_cost'), 2 up to
+-- var('two_star_target_max_cost'), 1 above that.
 
 {% set core_min_full_items = var('core_min_full_items', 2) %}
 
@@ -111,7 +117,15 @@ slotted_units AS (
         END AS slot,
         itemized_units.tier >= 3
             AND itemized_units.cost >= {{ var('three_star_cap_min_cost', 4) }}
-            AND itemized_units.full_items >= {{ core_min_full_items }} AS three_star_cap
+            AND itemized_units.full_items >= {{ core_min_full_items }} AS three_star_cap,
+        IF(
+            itemized_units.tier >= CASE
+                WHEN itemized_units.cost <= {{ var('reroll_max_cost', 3) }} THEN 3
+                WHEN itemized_units.cost <= {{ var('two_star_target_max_cost', 5) }} THEN 2
+                ELSE 1
+            END,
+            itemized_units.character_id, NULL
+        ) AS target_star_character_id
     FROM            itemized_units
         LEFT JOIN   core_costs USING (match_id, puuid)
 ),
@@ -131,9 +145,14 @@ ranked AS (
 core_units AS (
     SELECT
         match_id, puuid,
-        ARRAY_AGG(character_id ORDER BY character_id) AS core_character_ids
+        ARRAY_AGG(
+            IF(full_items >= {{ core_min_full_items }}, character_id, NULL) IGNORE NULLS
+            ORDER BY character_id
+        ) AS core_character_ids,
+        ARRAY_AGG(DISTINCT target_star_character_id IGNORE NULLS ORDER BY target_star_character_id)
+            AS target_star_character_ids
     FROM slotted_units
-    WHERE slot IN ('carry', 'tank') AND full_items >= {{ core_min_full_items }}
+    WHERE slot IN ('carry', 'tank')
     GROUP BY match_id, puuid
 ),
 
@@ -204,6 +223,8 @@ SELECT
     {% endfor %}
     IFNULL(core_units.core_character_ids, []) AS core_character_ids,
     ARRAY_TO_STRING(IFNULL(core_units.core_character_ids, []), ' + ') AS core_set,
+    IFNULL(core_units.target_star_character_ids, []) AS target_star_character_ids,
+    ARRAY_TO_STRING(IFNULL(core_units.target_star_character_ids, []), ' + ') AS target_star_set,
     cap_units.top_units[SAFE_OFFSET(0)].character_id AS cap_character_id,
     cap_units.top_units[SAFE_OFFSET(0)].cost AS cap_cost,
     cap_units.top_units[SAFE_OFFSET(0)].tier AS cap_tier,

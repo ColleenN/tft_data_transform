@@ -1,10 +1,11 @@
 WITH boards AS (
     SELECT
         boards.tft_set_number, builds.channel, builds.patch,
-        cores.leveling_pattern, cores.main_carry_character_id, cores.main_tank_character_id,
+        cores.leveling_pattern, cores.main_carry_character_id, families.family,
         boards.placement, boards.last_round
     FROM            {{ ref('seed_annotated_boards') }} AS boards
         INNER JOIN  {{ ref('board_cores') }} AS cores USING (match_id, puuid)
+        LEFT JOIN   {{ ref('board_families') }} AS families USING (match_id, puuid)
         INNER JOIN  {{ ref('match_reference_snapshots') }} AS builds USING (match_id)
 ),
 
@@ -16,11 +17,9 @@ grouped AS (
     FROM boards
     WHERE main_carry_character_id IS NOT NULL
     UNION ALL
-    SELECT
-        *, 'family' AS group_level,
-        FORMAT('%s + %s', main_carry_character_id, IFNULL(main_tank_character_id, 'no tank')) AS group_key
+    SELECT *, 'family' AS group_level, family AS group_key
     FROM boards
-    WHERE main_carry_character_id IS NOT NULL
+    WHERE family IS NOT NULL
 )
 
 SELECT

@@ -1,10 +1,11 @@
 WITH boards AS (
     SELECT
         z.tft_set_number, z.channel, z.patch, schedule.stage,
-        cores.leveling_pattern, cores.main_carry_character_id, cores.main_tank_character_id,
+        cores.leveling_pattern, cores.main_carry_character_id, families.family,
         z.resource, z.z_score
     FROM            {{ ref('board_resource_z_scores') }} AS z
         INNER JOIN  {{ ref('board_cores') }} AS cores USING (match_id, puuid)
+        LEFT JOIN   {{ ref('board_families') }} AS families USING (match_id, puuid)
         LEFT JOIN   {{ ref('seed_round_schedule') }} AS schedule
             ON schedule.set_num = z.tft_set_number
             AND schedule.round_num = z.baseline_round
@@ -19,11 +20,9 @@ grouped AS (
     FROM boards
     WHERE main_carry_character_id IS NOT NULL
     UNION ALL
-    SELECT
-        *, 'family' AS group_level,
-        FORMAT('%s + %s', main_carry_character_id, IFNULL(main_tank_character_id, 'no tank')) AS group_key
+    SELECT *, 'family' AS group_level, family AS group_key
     FROM boards
-    WHERE main_carry_character_id IS NOT NULL
+    WHERE family IS NOT NULL
 )
 
 SELECT

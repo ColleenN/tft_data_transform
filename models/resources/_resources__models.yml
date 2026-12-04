@@ -96,6 +96,21 @@ models:
           arguments:
             combination_of_columns: [match_id, puuid]
 
+  - name: board_families
+    description: >
+      Each board's family, from its target_star_set (board_cores). Per set,
+      channel, patch and leveling pattern, a set's parent is the most common
+      set with more boards that differs from it by one unit (swap, extra or
+      missing) and shares at least var('family_min_shared_units') (2) units
+      with it; the family follows parents var('family_merge_hops') (8)
+      times, enough for every chain to reach a set that is its own
+      parent. Boards still undetermined or with no target-star unit are left
+      out.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [match_id, puuid]
+
   - name: comp_cores
     description: >
       The core sets each family (main core carry plus main tank) plays, per
@@ -449,6 +464,44 @@ unit_tests:
         - {puuid: n, main_carry_character_id: P, secondary_carry_character_id: O, main_tank_character_id: B, core_set: B + O + P, cap_character_id: E, cap_full_items: 3, tank_cap_character_id: D, leveling_pattern: reroll_5, target_star_set: "O + P"}
         - {puuid: o, main_carry_character_id: E, secondary_carry_character_id: P, main_tank_character_id: null, core_set: E + P, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_6, target_star_set: "E + P"}
         - {puuid: m, main_carry_character_id: G, secondary_carry_character_id: null, main_tank_character_id: H, core_set: G + H, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: fast_9, target_star_set: "G + H"}
+
+  - name: board_families_merge_one_unit_variants
+    model: board_families
+    given:
+      - input: ref('board_cores')
+        rows:
+          # standard set
+          - {match_id: M1, puuid: a, tft_set_number: 19, leveling_pattern: reroll_5, target_star_set: K + S + Z}
+          - {match_id: M1, puuid: b, tft_set_number: 19, leveling_pattern: reroll_5, target_star_set: K + S + Z}
+          - {match_id: M1, puuid: c, tft_set_number: 19, leveling_pattern: reroll_5, target_star_set: K + S + Z}
+          # extra L
+          - {match_id: M1, puuid: d, tft_set_number: 19, leveling_pattern: reroll_5, target_star_set: K + L + S + Z}
+          - {match_id: M1, puuid: e, tft_set_number: 19, leveling_pattern: reroll_5, target_star_set: K + L + S + Z}
+          # L for S: a swap of the standard
+          - {match_id: M1, puuid: f, tft_set_number: 19, leveling_pattern: reroll_5, target_star_set: K + L + Z}
+          # X for S on the extra-L set: two hops from the standard
+          - {match_id: M1, puuid: g, tft_set_number: 19, leveling_pattern: reroll_5, target_star_set: K + L + X + Z}
+          # one unit only: shares fewer than 2 with anything, so its own family
+          - {match_id: M1, puuid: h, tft_set_number: 19, leveling_pattern: reroll_5, target_star_set: N}
+          # the standard set in another pattern is a separate family
+          - {match_id: M1, puuid: i, tft_set_number: 19, leveling_pattern: reroll_6, target_star_set: K + L + Z}
+          # left out
+          - {match_id: M1, puuid: j, tft_set_number: 19, leveling_pattern: undetermined, target_star_set: K + S + Z}
+          - {match_id: M1, puuid: k, tft_set_number: 19, leveling_pattern: reroll_5, target_star_set: ""}
+      - input: ref('match_reference_snapshots')
+        rows:
+          - {match_id: M1, channel: live, patch: "19.1b"}
+    expect:
+      rows:
+        - {puuid: a, target_star_set: K + S + Z, family: K + S + Z}
+        - {puuid: b, target_star_set: K + S + Z, family: K + S + Z}
+        - {puuid: c, target_star_set: K + S + Z, family: K + S + Z}
+        - {puuid: d, target_star_set: K + L + S + Z, family: K + S + Z}
+        - {puuid: e, target_star_set: K + L + S + Z, family: K + S + Z}
+        - {puuid: f, target_star_set: K + L + Z, family: K + S + Z}
+        - {puuid: g, target_star_set: K + L + X + Z, family: K + S + Z}
+        - {puuid: h, target_star_set: N, family: N}
+        - {puuid: i, target_star_set: K + L + Z, family: K + L + Z}
 
   - name: comp_cores_standard_and_variants
     model: comp_cores

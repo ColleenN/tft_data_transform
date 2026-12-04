@@ -63,7 +63,10 @@ models:
       with var('core_min_full_items') (2) or more full items sets the core's
       cost; a carry with that many items that costs more, and at least
       var('cap_min_cost') (4), is a cap, and the cap with the most items is
-      cap_character_id. Tanks cap too: a tank with that many items that
+      cap_character_id. On a reroll board, a 3-star carry with that many
+      items costing more than the reroll carry and at least
+      var('reroll_cap_min_cost') (3) is a cap too, like a 3-star 3-cost on a
+      1-cost reroll. Tanks cap too: a tank with that many items that
       costs more than the core and at least var('tank_cap_min_cost') (5)
       is a tank cap (tank_cap_character_id), and other tanks are core. When
       the tank cap holds every tank item, the main tank is the board's best
@@ -323,6 +326,14 @@ unit_tests:
           - {match_id: PBE1_1, puuid: i, character_id: P, tier: 3, unit_instance_index: 1, num_components: 0}
           - {match_id: PBE1_1, puuid: i, character_id: O, tier: 2, unit_instance_index: 1, num_components: 0}
           - {match_id: PBE1_1, puuid: i, character_id: O, tier: 2, unit_instance_index: 1, num_components: 0}
+          # n: 1-cost O is a 3-star reroll carry, so 3-star 3-cost E is a cap even holding the most items; 2-cost P stays core
+          - {match_id: PBE1_1, puuid: n, character_id: E, tier: 3, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: n, character_id: E, tier: 3, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: n, character_id: E, tier: 3, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: n, character_id: O, tier: 3, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: n, character_id: O, tier: 3, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: n, character_id: P, tier: 3, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: n, character_id: P, tier: 3, unit_instance_index: 1, num_components: 0}
           # l: hero tank H holds 2 carry items, so it's the 2-cost core carry and 5-cost G is a cap
           - {match_id: PBE1_1, puuid: l, character_id: H, tier: 3, unit_instance_index: 1, num_components: 0, num_craftables: 1, num_swords: 1, num_bows: 1}
           - {match_id: PBE1_1, puuid: l, character_id: H, tier: 3, unit_instance_index: 1, num_components: 0, num_craftables: 1, num_rods: 1, num_tears: 1}
@@ -362,6 +373,9 @@ unit_tests:
           - {match_id: PBE1_1, puuid: h, character_id: O, tier: 3, unit_instance_index: 1, rarity: 1, role: DA_Role_MagicCaster, shop_unit: true}
           - {match_id: PBE1_1, puuid: i, character_id: P, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, shop_unit: true}
           - {match_id: PBE1_1, puuid: i, character_id: O, tier: 2, unit_instance_index: 1, rarity: 1, role: DA_Role_MagicCaster, shop_unit: true}
+          - {match_id: PBE1_1, puuid: n, character_id: E, tier: 3, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicAssassin, shop_unit: true}
+          - {match_id: PBE1_1, puuid: n, character_id: O, tier: 3, unit_instance_index: 1, rarity: 1, role: DA_Role_MagicCaster, shop_unit: true}
+          - {match_id: PBE1_1, puuid: n, character_id: P, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, shop_unit: true}
           - {match_id: PBE1_1, puuid: l, character_id: H, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_AttackTank, shop_unit: true}
           - {match_id: PBE1_1, puuid: l, character_id: G, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_MagicCaster, shop_unit: true}
           - {match_id: PBE1_1, puuid: m, character_id: H, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_AttackTank, shop_unit: true}
@@ -381,6 +395,7 @@ unit_tests:
           - {match_id: PBE1_1, puuid: i, tft_set_number: 19, last_round: 26}
           - {match_id: PBE1_1, puuid: l, tft_set_number: 19, last_round: 26}
           - {match_id: PBE1_1, puuid: m, tft_set_number: 19, last_round: 26}
+          - {match_id: PBE1_1, puuid: n, tft_set_number: 19, last_round: 26}
       - input: ref('set_hero_augment_units')
         rows:
           - {source_object: a.gz, set_num: 19, api_name: H, augment_api_name: H_HEROAUGMENT, hero_form_api_name: null}
@@ -410,6 +425,7 @@ unit_tests:
         - {puuid: j, main_carry_character_id: AHRI, secondary_carry_character_id: null, main_tank_character_id: LEONA, core_set: AHRI + LEONA, cap_character_id: null, cap_full_items: null, tank_cap_character_id: MUNDO, leveling_pattern: fast_8}
         - {puuid: k, main_carry_character_id: AHRI, secondary_carry_character_id: null, main_tank_character_id: LEONA, core_set: AHRI, cap_character_id: null, cap_full_items: null, tank_cap_character_id: MUNDO, leveling_pattern: fast_8}
         - {puuid: l, main_carry_character_id: H, secondary_carry_character_id: null, main_tank_character_id: null, core_set: H, cap_character_id: G, cap_full_items: 2, tank_cap_character_id: null, leveling_pattern: reroll_6}
+        - {puuid: n, main_carry_character_id: P, secondary_carry_character_id: O, main_tank_character_id: null, core_set: O + P, cap_character_id: E, cap_full_items: 3, tank_cap_character_id: null, leveling_pattern: reroll_5}
         - {puuid: m, main_carry_character_id: G, secondary_carry_character_id: null, main_tank_character_id: H, core_set: G + H, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: fast_9}
 
   - name: comp_cores_standard_and_variants

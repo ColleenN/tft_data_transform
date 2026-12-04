@@ -1,21 +1,19 @@
 -- The core sets each family plays, per set, channel and patch. A board's core
--- set is its core units holding var('core_min_full_items') or more full items
--- (see board_cores); the family's most common set is its standard core, and
--- every other set is described by how it differs from it.
+-- set is its target-star set and its family comes from board_families; the
+-- family's most common set is its standard core, and every other set is
+-- described by how it differs from it.
 
 WITH boards AS (
     SELECT
-        boards.tft_set_number, builds.channel, builds.patch, cores.leveling_pattern,
-        FORMAT('%s + %s', cores.main_carry_character_id, IFNULL(cores.main_tank_character_id, 'no tank')) AS family,
-        cores.core_set,
-        IF(cores.core_set = '', [], SPLIT(cores.core_set, ' + ')) AS core_character_ids,
+        families.tft_set_number, families.channel, families.patch, families.leveling_pattern,
+        families.family,
+        families.target_star_set AS core_set,
+        SPLIT(families.target_star_set, ' + ') AS core_character_ids,
         cores.cap_character_id,
         boards.placement
-    FROM            {{ ref('seed_annotated_boards') }} AS boards
+    FROM            {{ ref('board_families') }} AS families
         INNER JOIN  {{ ref('board_cores') }} AS cores USING (match_id, puuid)
-        INNER JOIN  {{ ref('match_reference_snapshots') }} AS builds USING (match_id)
-    WHERE cores.main_carry_character_id IS NOT NULL
-        AND cores.leveling_pattern != 'undetermined'
+        INNER JOIN  {{ ref('seed_annotated_boards') }} AS boards USING (match_id, puuid)
 ),
 
 core_sets AS (

@@ -9,15 +9,12 @@
 
 WITH boards AS (
     SELECT
-        boards.match_id, boards.puuid, boards.tft_set_number, builds.channel, builds.patch,
-        cores.leveling_pattern,
-        FORMAT('%s + %s', cores.main_carry_character_id, IFNULL(cores.main_tank_character_id, 'no tank')) AS family,
-        cores.core_set, cores.cap_character_id, boards.level
-    FROM            {{ ref('seed_annotated_boards') }} AS boards
+        families.match_id, families.puuid, families.tft_set_number, families.channel, families.patch,
+        families.leveling_pattern, families.family,
+        families.target_star_set AS core_set, cores.cap_character_id, boards.level
+    FROM            {{ ref('board_families') }} AS families
         INNER JOIN  {{ ref('board_cores') }} AS cores USING (match_id, puuid)
-        INNER JOIN  {{ ref('match_reference_snapshots') }} AS builds USING (match_id)
-    WHERE cores.main_carry_character_id IS NOT NULL
-        AND cores.leveling_pattern != 'undetermined'
+        INNER JOIN  {{ ref('seed_annotated_boards') }} AS boards USING (match_id, puuid)
 ),
 
 flex_units AS (

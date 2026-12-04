@@ -113,9 +113,9 @@ models:
 
   - name: comp_cores
     description: >
-      The core sets each family (main core carry plus main tank) plays, per
-      set, channel, patch and leveling pattern, from boards past
-      var('leveling_pattern_from_stage'). The family's most common set is its
+      The core sets each family (board_families) plays, per set, channel,
+      patch and leveling pattern, where a board's core set is its
+      target_star_set. The family's most common set is its
       standard core (variant_type = standard); other sets list the units
       they add and drop against it and are a swap (one in, one out), extra
       (one added), missing (one dropped) or other. cap_rate is the share of
@@ -127,7 +127,8 @@ models:
 
   - name: comp_cap_supports
     description: >
-      For each family, cap and unit outside the core, per set, channel, patch
+      For each family (board_families), cap and unit outside the board's
+      target-star set, per set, channel, patch
       and leveling pattern: how often the unit is on boards with that cap
       (rate_with_cap) against how often it's on the family's other boards at
       the same level (expected_rate), and whether it shares a trait with the
@@ -517,31 +518,36 @@ unit_tests:
           - {match_id: PBE1_1, puuid: g, tft_set_number: 19, placement: 8}
           - {match_id: PBE1_1, puuid: h, tft_set_number: 19, placement: 4}
           - {match_id: PBE1_2, puuid: i, tft_set_number: 19, placement: 8}
+      - input: ref('board_families')
+        rows:
+          - {match_id: PBE1_1, puuid: a, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, target_star_set: T + X + Y, family: T + X + Y}
+          - {match_id: PBE1_1, puuid: b, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, target_star_set: T + X + Y, family: T + X + Y}
+          - {match_id: PBE1_1, puuid: c, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, target_star_set: T + X + Y, family: T + X + Y}
+          - {match_id: PBE1_1, puuid: d, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, target_star_set: T + X + Y, family: T + X + Y}
+          # Y swapped for W
+          - {match_id: PBE1_1, puuid: e, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, target_star_set: T + W + X, family: T + X + Y}
+          - {match_id: PBE1_1, puuid: f, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, target_star_set: T + W + X, family: T + X + Y}
+          # Y missing
+          - {match_id: PBE1_1, puuid: g, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, target_star_set: T + X, family: T + X + Y}
+          # W added
+          - {match_id: PBE1_1, puuid: h, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, target_star_set: T + W + X + Y, family: T + X + Y}
       - input: ref('board_cores')
         rows:
-          - {match_id: PBE1_1, puuid: a, leveling_pattern: fast_8, main_carry_character_id: X, main_tank_character_id: T, core_set: T + X + Y, cap_character_id: Z}
-          - {match_id: PBE1_1, puuid: b, leveling_pattern: fast_8, main_carry_character_id: X, main_tank_character_id: T, core_set: T + X + Y, cap_character_id: Z}
-          - {match_id: PBE1_1, puuid: c, leveling_pattern: fast_8, main_carry_character_id: X, main_tank_character_id: T, core_set: T + X + Y, cap_character_id: null}
-          - {match_id: PBE1_1, puuid: d, leveling_pattern: fast_8, main_carry_character_id: X, main_tank_character_id: T, core_set: T + X + Y, cap_character_id: null}
-          # Y swapped for W
-          - {match_id: PBE1_1, puuid: e, leveling_pattern: fast_8, main_carry_character_id: X, main_tank_character_id: T, core_set: T + W + X, cap_character_id: null}
-          - {match_id: PBE1_1, puuid: f, leveling_pattern: fast_8, main_carry_character_id: X, main_tank_character_id: T, core_set: T + W + X, cap_character_id: null}
-          # Y missing
-          - {match_id: PBE1_1, puuid: g, leveling_pattern: fast_8, main_carry_character_id: X, main_tank_character_id: T, core_set: T + X, cap_character_id: null}
-          # W added
-          - {match_id: PBE1_1, puuid: h, leveling_pattern: fast_8, main_carry_character_id: X, main_tank_character_id: T, core_set: T + W + X + Y, cap_character_id: null}
-          # too early to count
-          - {match_id: PBE1_2, puuid: i, leveling_pattern: undetermined, main_carry_character_id: X, main_tank_character_id: T, core_set: T + X, cap_character_id: null}
-      - input: ref('match_reference_snapshots')
-        rows:
-          - {match_id: PBE1_1, channel: pbe, patch: "19.1"}
-          - {match_id: PBE1_2, channel: pbe, patch: "19.1"}
+          - {match_id: PBE1_1, puuid: a, cap_character_id: Z}
+          - {match_id: PBE1_1, puuid: b, cap_character_id: Z}
+          - {match_id: PBE1_1, puuid: c, cap_character_id: null}
+          - {match_id: PBE1_1, puuid: d, cap_character_id: null}
+          - {match_id: PBE1_1, puuid: e, cap_character_id: null}
+          - {match_id: PBE1_1, puuid: f, cap_character_id: null}
+          - {match_id: PBE1_1, puuid: g, cap_character_id: null}
+          - {match_id: PBE1_1, puuid: h, cap_character_id: null}
+          - {match_id: PBE1_2, puuid: i, cap_character_id: null}
     expect:
       rows:
-        - {family: X + T, core_set: T + X + Y, core_set_rank: 1, variant_type: standard, units_added: "", units_dropped: "", num_boards: 4, family_share: 0.5, avg_placement: 2.0, cap_rate: 0.5}
-        - {family: X + T, core_set: T + W + X, core_set_rank: 2, variant_type: swap, units_added: W, units_dropped: Y, num_boards: 2, family_share: 0.25, avg_placement: 6.0, cap_rate: 0.0}
-        - {family: X + T, core_set: T + W + X + Y, core_set_rank: 3, variant_type: extra, units_added: W, units_dropped: "", num_boards: 1, family_share: 0.125, avg_placement: 4.0, cap_rate: 0.0}
-        - {family: X + T, core_set: T + X, core_set_rank: 4, variant_type: missing, units_added: "", units_dropped: Y, num_boards: 1, family_share: 0.125, avg_placement: 8.0, cap_rate: 0.0}
+        - {family: T + X + Y, core_set: T + X + Y, core_set_rank: 1, variant_type: standard, units_added: "", units_dropped: "", num_boards: 4, family_share: 0.5, avg_placement: 2.0, cap_rate: 0.5}
+        - {family: T + X + Y, core_set: T + W + X, core_set_rank: 2, variant_type: swap, units_added: W, units_dropped: Y, num_boards: 2, family_share: 0.25, avg_placement: 6.0, cap_rate: 0.0}
+        - {family: T + X + Y, core_set: T + W + X + Y, core_set_rank: 3, variant_type: extra, units_added: W, units_dropped: "", num_boards: 1, family_share: 0.125, avg_placement: 4.0, cap_rate: 0.0}
+        - {family: T + X + Y, core_set: T + X, core_set_rank: 4, variant_type: missing, units_added: "", units_dropped: Y, num_boards: 1, family_share: 0.125, avg_placement: 8.0, cap_rate: 0.0}
 
   - name: comp_cap_supports_lift_at_same_level
     model: comp_cap_supports
@@ -552,16 +558,19 @@ unit_tests:
           - {match_id: PBE1_1, puuid: b, tft_set_number: 19, level: 8}
           - {match_id: PBE1_1, puuid: c, tft_set_number: 19, level: 7}
           - {match_id: PBE1_1, puuid: d, tft_set_number: 19, level: 8}
+      - input: ref('board_families')
+        rows:
+          - {match_id: PBE1_1, puuid: a, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, target_star_set: T + X, family: T + X}
+          - {match_id: PBE1_1, puuid: b, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, target_star_set: T + X, family: T + X}
+          # level 7 has no capped boards, so its S doesn't count against the cap
+          - {match_id: PBE1_1, puuid: c, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, target_star_set: T + X, family: T + X}
+          - {match_id: PBE1_1, puuid: d, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, target_star_set: T + X, family: T + X}
       - input: ref('board_cores')
         rows:
-          - {match_id: PBE1_1, puuid: a, leveling_pattern: fast_8, main_carry_character_id: X, main_tank_character_id: T, core_set: T + X, cap_character_id: C}
-          - {match_id: PBE1_1, puuid: b, leveling_pattern: fast_8, main_carry_character_id: X, main_tank_character_id: T, core_set: T + X, cap_character_id: C}
-          # level 7 has no capped boards, so its S doesn't count against the cap
-          - {match_id: PBE1_1, puuid: c, leveling_pattern: fast_8, main_carry_character_id: X, main_tank_character_id: T, core_set: T + X, cap_character_id: null}
-          - {match_id: PBE1_1, puuid: d, leveling_pattern: fast_8, main_carry_character_id: X, main_tank_character_id: T, core_set: T + X, cap_character_id: null}
-      - input: ref('match_reference_snapshots')
-        rows:
-          - {match_id: PBE1_1, channel: pbe, patch: "19.1"}
+          - {match_id: PBE1_1, puuid: a, cap_character_id: C}
+          - {match_id: PBE1_1, puuid: b, cap_character_id: C}
+          - {match_id: PBE1_1, puuid: c, cap_character_id: null}
+          - {match_id: PBE1_1, puuid: d, cap_character_id: null}
       - input: ref('seed_annotated_units')
         rows:
           - {match_id: PBE1_1, puuid: a, character_id: X, shop_unit: true}
@@ -584,9 +593,9 @@ unit_tests:
           - {source_object: a.gz, set_num: 19, api_name: F, trait_api_name: FU, num_trait_units: 1}
     expect:
       rows:
-        - {family: X + T, cap_character_id: C, character_id: S, num_capped_boards: 2, rate_with_cap: 1.0, expected_rate: 0.0, shares_trait: true, is_support: true}
+        - {family: T + X, cap_character_id: C, character_id: S, num_capped_boards: 2, rate_with_cap: 1.0, expected_rate: 0.0, shares_trait: true, is_support: true}
         # lifted but shares no trait with the cap
-        - {family: X + T, cap_character_id: C, character_id: F, num_capped_boards: 2, rate_with_cap: 0.5, expected_rate: 0.0, shares_trait: false, is_support: false}
+        - {family: T + X, cap_character_id: C, character_id: F, num_capped_boards: 2, rate_with_cap: 0.5, expected_rate: 0.0, shares_trait: false, is_support: false}
 
   - name: comp_resource_profiles_by_pattern_carry_and_family
     model: comp_resource_profiles

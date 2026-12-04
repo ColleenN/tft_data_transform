@@ -12,10 +12,12 @@
 -- cap. Pricier units holding a single item are usually item holders or
 -- utility, not caps.
 -- The cost floor keeps reroll boards that also reroll a slightly pricier
--- carry (a 1-cost with a 2-cost, say) in one core. On a reroll board, a
--- 3-star unit with that many items costing more than the reroll carry and at
--- least var('reroll_cap_min_cost') is a cap too (a 3-star 3-cost on a 1-cost
--- reroll), or a tank cap if it's a tank. Late boards cap with tanks
+-- carry (a 1-cost with a 2-cost, say) in one core. Costs a tier apart can be
+-- rerolled together (1 and 2, or 2 and 3), but no level has good odds for
+-- costs further apart, so on a reroll board a 3-star unit with that many items
+-- costing at least var('reroll_cap_min_cost_gap') more than the reroll carry
+-- is a cap too (a 3-star 3-cost on a 1-cost reroll), or a tank cap if it's a
+-- tank. Late boards cap with tanks
 -- too (a 5-cost tank on a 4-cost carry board), so a tank with that many items
 -- costing more than the core and at least var('tank_cap_min_cost') is a tank
 -- cap; other tanks are core. When the tank cap took every tank item, the main
@@ -98,8 +100,7 @@ slotted_units AS (
             THEN 'cap'
             WHEN itemized_units.full_items >= {{ core_min_full_items }}
                 AND itemized_units.tier >= 3
-                AND itemized_units.cost > core_costs.reroll_cost
-                AND itemized_units.cost >= {{ var('reroll_cap_min_cost', 3) }}
+                AND itemized_units.cost >= core_costs.reroll_cost + {{ var('reroll_cap_min_cost_gap', 2) }}
             THEN IF(itemized_units.side = 'tank', 'tank_cap', 'cap')
             WHEN itemized_units.side = 'tank'
                 AND itemized_units.full_items >= {{ core_min_full_items }}

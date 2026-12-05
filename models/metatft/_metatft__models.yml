@@ -50,14 +50,17 @@ unit_tests:
     model: metatft_comps
     given:
       - input: ref('metatft_latest_overview')
-        format: sql
-        rows: |
-          SELECT 'live' AS channel, 'TFTSet19' AS tft_set, 2866 AS clustering_id, 3 AS stage, '0' AS cluster,
-            'DA_Annie19,DA_Lux19' AS name,
-            PARSE_JSON('{"matchup_count": 7780, "matchup_winrate": 0.7, "final_place_avg": 3.88, "avg_hp": null}') AS stats,
-            PARSE_JSON('{"matchup_count": 100}') AS latest_stats,
-            PARSE_JSON('{"matchup_count": 405986}') AS stage_stats,
-            CAST(NULL AS JSON) AS stage_latest_stats
+        rows:
+          - channel: live
+            tft_set: TFTSet19
+            clustering_id: 2866
+            stage: 3
+            cluster: "0"
+            name: DA_Annie19,DA_Lux19
+            stats: {matchup_count: 7780, matchup_winrate: 0.7, final_place_avg: 3.88, avg_hp: null}
+            latest_stats: {matchup_count: 100}
+            stage_stats: {matchup_count: 405986}
+            stage_latest_stats: null
     expect:
       rows:
         - {set_number: 19, stage: 3, cluster: "0", matchup_count: 7780, matchup_winrate: 0.7, final_place_avg: 3.88, avg_hp: null, latest_matchup_count: 100, stage_matchup_count: 405986, stage_latest_matchup_count: null}

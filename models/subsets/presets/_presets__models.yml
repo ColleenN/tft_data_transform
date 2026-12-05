@@ -1,0 +1,28 @@
+version: 2
+
+models:
+  - name: preset_one_emblem
+    description: Boards holding exactly one emblem.
+  - name: preset_lobby_three_emblems
+    description: >
+      Every board in lobbies where each board, AFK-suspected ones and early
+      eliminations included, holds three or more emblems.
+  - name: preset_one_artifact
+    description: Boards holding exactly one artifact.
+  - name: preset_one_radiant
+    description: Boards holding exactly one radiant item.
+
+unit_tests:
+  - name: preset_lobby_three_emblems_needs_every_board
+    model: preset_lobby_three_emblems
+    given:
+      - input: ref('comp_board_inputs')
+        rows:
+          - {match_id: M1, puuid: a, emblems: 3}
+          - {match_id: M1, puuid: b, emblems: 5}
+          - {match_id: M2, puuid: c, emblems: 4}
+          - {match_id: M2, puuid: d, emblems: 2}
+    expect:
+      rows:
+        - {match_id: M1, puuid: a}
+        - {match_id: M1, puuid: b}

@@ -19,6 +19,7 @@ on-run-start:
 vars:
   use_pbe_data: False
   current_set: 19
+  comp_presets: [one_emblem, lobby_three_emblems, one_artifact, one_radiant]
 
 # These configurations specify where dbt should look for different types of files.
 # The `model-paths` config, for example, states that models in this project can be

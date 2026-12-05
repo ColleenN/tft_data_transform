@@ -14,6 +14,7 @@ on-run-start:
   - "{{ create_tier_slots_function() }}"
   - "{{ create_shop_spread_function() }}"
   - "{{ create_contested_tier_slots_function() }}"
+  - "{{ create_solve_ols_function() }}"
 
 vars:
   use_pbe_data: False

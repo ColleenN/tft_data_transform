@@ -28,6 +28,31 @@ models:
       - name: character_ids
         description: The comp's units, uppercased to match the match records' character_id.
 
+  - name: metatft_latest_details
+    description: >
+      The newest metatft_comp_details copy of each comp per channel and
+      clustering. A view, so the detail models don't each re-pick it.
+
+  - name: metatft_comp_links
+    description: >
+      MetaTFT's links between a comp and the comps of the next (forwards) or
+      previous (backwards) stage, one row per nonzero link. weight is
+      MetaTFT's own measure, not a share.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [channel, clustering_id, stage, cluster, direction, linked_cluster]
+
+  - name: metatft_comp_transitions
+    description: >
+      A comp's stats split by the comp its boards came from (from) or went on
+      to (to), one row per linked comp. Counts are fractional: MetaTFT weights
+      the boards.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [channel, clustering_id, stage, cluster, direction, linked_cluster]
+
 unit_tests:
   - name: metatft_latest_overview_newest_copy_per_clustering
     model: metatft_latest_overview
@@ -61,3 +86,37 @@ unit_tests:
     expect:
       rows:
         - {set_number: 19, stage: 3, cluster: "0", matchup_count: 7780, matchup_winrate: 0.7, final_place_avg: 3.88, avg_hp: null, latest_matchup_count: 100, stage_matchup_count: 405986, stage_latest_matchup_count: null}
+
+  - name: metatft_comp_links_unpacks_both_directions
+    model: metatft_comp_links
+    given:
+      - input: ref('metatft_latest_overview')
+        format: sql
+        rows: |
+          SELECT 'live' AS channel, 1 AS clustering_id, 3 AS stage, '0' AS cluster,
+            PARSE_JSON('[1.5, 0, 2.25]') AS forwards_links, PARSE_JSON('[0.65]') AS backwards_links
+          UNION ALL
+          SELECT 'live', 1, 5, '4', CAST(NULL AS JSON), PARSE_JSON('[0, 3]')
+    expect:
+      rows:
+        - {stage: 3, cluster: "0", direction: forwards, linked_stage: 4, linked_cluster: "0", weight: 1.5}
+        - {stage: 3, cluster: "0", direction: forwards, linked_stage: 4, linked_cluster: "2", weight: 2.25}
+        - {stage: 3, cluster: "0", direction: backwards, linked_stage: 2, linked_cluster: "0", weight: 0.65}
+        - {stage: 5, cluster: "4", direction: backwards, linked_stage: 4, linked_cluster: "1", weight: 3.0}
+
+  - name: metatft_comp_transitions_keys_by_linked_cluster
+    model: metatft_comp_transitions
+    given:
+      - input: ref('metatft_latest_details')
+        format: sql
+        rows: |
+          SELECT 'live' AS channel, 1 AS clustering_id, 3 AS stage, '0' AS cluster,
+            PARSE_JSON('{"0": {"matchup_count": 3.58}, "8": {"matchup_count": 266.6, "matchup_winrate": 0.8}}') AS transition_from_stats,
+            PARSE_JSON('{"8": {"matchup_count": 10.5}}') AS transition_from_stats_latest,
+            PARSE_JSON('{"2": {"matchup_count": 27.0}}') AS transition_to_stats,
+            CAST(NULL AS JSON) AS transition_to_stats_latest
+    expect:
+      rows:
+        - {direction: from, linked_stage: 2, linked_cluster: "0", matchup_count: 3.58, matchup_winrate: null, latest_matchup_count: null}
+        - {direction: from, linked_stage: 2, linked_cluster: "8", matchup_count: 266.6, matchup_winrate: 0.8, latest_matchup_count: 10.5}
+        - {direction: to, linked_stage: 4, linked_cluster: "2", matchup_count: 27.0, matchup_winrate: null, latest_matchup_count: null}

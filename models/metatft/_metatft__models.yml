@@ -53,6 +53,33 @@ models:
           arguments:
             combination_of_columns: [channel, clustering_id, stage, cluster, direction, linked_cluster]
 
+  - name: metatft_comp_units
+    description: >
+      A comp's stats by unit and star level, for every unit seen on its boards.
+      character_id is uppercased like the match records'.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [channel, clustering_id, stage, cluster, character_id, star_level]
+
+  - name: metatft_comp_unit_items
+    description: >
+      A comp's stats by unit and item held, for the units MetaTFT lists items
+      for. item_api_name is uppercased like the match records'.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [channel, clustering_id, stage, cluster, character_id, item_api_name]
+
+  - name: metatft_comp_unit_positions
+    description: >
+      A comp's stats by unit and the board hex it stood on (board_position,
+      MetaTFT's label such as A4), for the units MetaTFT lists positions for.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [channel, clustering_id, stage, cluster, character_id, board_position]
+
 unit_tests:
   - name: metatft_latest_overview_newest_copy_per_clustering
     model: metatft_latest_overview
@@ -136,3 +163,48 @@ unit_tests:
         - {direction: from, linked_stage: 2, linked_cluster: "0", matchup_count: 3.58, matchup_winrate: null, latest_matchup_count: null}
         - {direction: from, linked_stage: 2, linked_cluster: "8", matchup_count: 266.6, matchup_winrate: 0.8, latest_matchup_count: 10.5}
         - {direction: to, linked_stage: 4, linked_cluster: "2", matchup_count: 27.0, matchup_winrate: null, latest_matchup_count: null}
+
+  - name: metatft_comp_units_by_unit
+    model: metatft_comp_units
+    given:
+      - input: ref('metatft_latest_details')
+        rows:
+          - channel: live
+            clustering_id: 1
+            stage: 3
+            cluster: "0"
+            units: {"DA_Annie19": {"1-star": {"matchup_count": 930}, "2-star": {"matchup_count": 6569}, "items": [{"item": "DA_WarmogsArmor", "matchup_count": 639}], "loc": [{"loc": "D1", "matchup_count": 934}, {"loc": "A4", "matchup_count": 2645}]}, "DA_Jhin19": {"1-star": {"matchup_count": 5}}}
+    expect:
+      rows:
+        - {character_id: DA_ANNIE19, star_level: 1, matchup_count: 930}
+        - {character_id: DA_ANNIE19, star_level: 2, matchup_count: 6569}
+        - {character_id: DA_JHIN19, star_level: 1, matchup_count: 5}
+
+  - name: metatft_comp_unit_items_by_item
+    model: metatft_comp_unit_items
+    given:
+      - input: ref('metatft_latest_details')
+        rows:
+          - channel: live
+            clustering_id: 1
+            stage: 3
+            cluster: "0"
+            units: {"DA_Annie19": {"2-star": {"matchup_count": 6569}, "items": [{"item": "DA_WarmogsArmor", "matchup_count": 639}]}, "DA_Jhin19": {"1-star": {"matchup_count": 5}}}
+    expect:
+      rows:
+        - {character_id: DA_ANNIE19, item_api_name: DA_WARMOGSARMOR, matchup_count: 639}
+
+  - name: metatft_comp_unit_positions_by_hex
+    model: metatft_comp_unit_positions
+    given:
+      - input: ref('metatft_latest_details')
+        rows:
+          - channel: live
+            clustering_id: 1
+            stage: 3
+            cluster: "0"
+            units: {"DA_Annie19": {"loc": [{"loc": "D1", "matchup_count": 934}, {"loc": "A4", "matchup_count": 2645}]}}
+    expect:
+      rows:
+        - {character_id: DA_ANNIE19, board_position: D1, matchup_count: 934}
+        - {character_id: DA_ANNIE19, board_position: A4, matchup_count: 2645}

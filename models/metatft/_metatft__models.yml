@@ -1,0 +1,66 @@
+version: 2
+
+models:
+  - name: metatft_latest_overview
+    description: >
+      The newest metatft_comps copy of each channel and clustering. A view, so
+      the comp models don't each re-pick it.
+
+  - name: metatft_comps
+    description: >
+      One row per comp in MetaTFT's early comps, per channel and clustering,
+      from the newest overview copy of that clustering. Stats are over the
+      clustering's whole sample, latest_ ones over the latest patch, and
+      stage_ ones are the totals for every comp in the same stage.
+      forwards_link_void is MetaTFT's weight for this comp leading to no comp
+      in the next stage.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [channel, clustering_id, stage, cluster]
+    columns:
+      - name: clustering_id
+        data_tests: [not_null]
+      - name: stage
+        data_tests: [not_null]
+      - name: cluster
+        data_tests: [not_null]
+      - name: character_ids
+        description: The comp's units, uppercased to match the match records' character_id.
+
+unit_tests:
+  - name: metatft_latest_overview_newest_copy_per_clustering
+    model: metatft_latest_overview
+    given:
+      - input: source('tft_reference', 'metatft_comps')
+        rows:
+          - {channel: live, clustering_id: 1, cluster: "0", captured_at: "2026-12-04 12:00:00", source_object: old.gz}
+          - {channel: live, clustering_id: 1, cluster: "0", captured_at: "2026-12-05 00:00:00", source_object: new.gz}
+          - {channel: live, clustering_id: 1, cluster: "1", captured_at: "2026-12-05 00:00:00", source_object: new.gz}
+          - {channel: live, clustering_id: 2, cluster: "0", captured_at: "2026-12-05 12:00:00", source_object: next.gz}
+          - {channel: pbe, clustering_id: 1, cluster: "0", captured_at: "2026-12-04 12:00:00", source_object: pbe.gz}
+    expect:
+      rows:
+        - {channel: live, clustering_id: 1, cluster: "0", source_object: new.gz}
+        - {channel: live, clustering_id: 1, cluster: "1", source_object: new.gz}
+        - {channel: live, clustering_id: 2, cluster: "0", source_object: next.gz}
+        - {channel: pbe, clustering_id: 1, cluster: "0", source_object: pbe.gz}
+
+  - name: metatft_comps_flattens_stats
+    model: metatft_comps
+    given:
+      - input: ref('metatft_latest_overview')
+        rows:
+          - channel: live
+            tft_set: TFTSet19
+            clustering_id: 2866
+            stage: 3
+            cluster: "0"
+            name: DA_Annie19,DA_Lux19
+            stats: {matchup_count: 7780, matchup_winrate: 0.7, final_place_avg: 3.88, avg_hp: null}
+            latest_stats: {matchup_count: 100}
+            stage_stats: {matchup_count: 405986}
+            stage_latest_stats: null
+    expect:
+      rows:
+        - {set_number: 19, stage: 3, cluster: "0", matchup_count: 7780, matchup_winrate: 0.7, final_place_avg: 3.88, avg_hp: null, latest_matchup_count: 100, stage_matchup_count: 405986, stage_latest_matchup_count: null}

@@ -3,9 +3,10 @@ version: 2
 sources:
   - name: tft_reference
     description: >
-      Set reference data that tft_set_info_tools' loader appends from mirrored
-      Community Dragon snapshots. Every row carries the capture it came from
-      (channel, build, captured_at, source_object) and its set_number.
+      Data that tft_set_info_tools' loaders append from mirrored copies: set
+      reference data from Community Dragon (every row carries its capture's
+      channel, build, captured_at, source_object and set_number), client
+      deploys from Patchsieve, and MetaTFT's early comps.
     schema: "{{ var('reference_dataset', 'tft_reference') }}"
     tables:
       - name: units
@@ -30,3 +31,12 @@ sources:
           pbe-global), from mirrored Patchsieve captures. captured_at is when
           the capture first saw the build, so it trails the real deploy by up
           to one polling interval.
+      - name: metatft_comps
+        description: >
+          One row per comp per saved MetaTFT comps_overview copy, with the
+          comp's stats and its stage's totals as JSON. Comps are identified by
+          (clustering_id, stage, cluster).
+      - name: metatft_comp_details
+        description: >
+          One row per saved MetaTFT comps_full copy: a comp's per-unit, item,
+          board size, rank, server, transition and variation stats as JSON.

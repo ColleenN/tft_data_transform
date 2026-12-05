@@ -26,7 +26,9 @@ models:
       how many units a slot of the tier can show: the tier's open units in
       the match's reference capture, plus the board's locked units (the only
       unlocked units match data shows). 7-costs share the 5-cost tier.
-      Granted units (board_shop_units) are left out.
+      shop_capped lines up with shop_copies and marks units held at
+      var('shop_max_star') (3) stars, which stop showing up in the player's
+      shop once bought. Granted units (board_shop_units) are left out.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -37,7 +39,8 @@ models:
       Per board and odds tier, the shop slots of that tier the board has to
       roll through to see the copies board_tier_copies says it needs, buying
       them as they show up: the mean and the 50th and 80th percentiles, from
-      the tier_slots function (macros/tier_slots_function.sql). NULL when a
+      the tier_slots function (macros/tier_slots_function.sql). Once a
+      capped unit is done, the rest of its copies leave the slots. NULL when a
       unit needs more copies than its pool holds, which the shop alone can't
       supply. Slots of a tier, not shops: how many shops that takes depends
       on the level they're rolled at. The slots_contested_* columns are the
@@ -278,10 +281,10 @@ unit_tests:
           - {set_num: 19, cost: 7, shop_tier: 5, pool_size: 9}
     expect:
       rows:
-        - {match_id: PBE1_1, puuid: p, shop_tier: 1, pool_size: 30, tier_units: 3, units: 3, locked_units: 1, copies_total: 21, shop_copies_key: "[9,8,3]"}
-        - {match_id: PBE1_1, puuid: p, shop_tier: 4, pool_size: 10, tier_units: 2, units: 2, locked_units: 1, copies_total: 3, shop_copies_key: "[2]"}
-        - {match_id: PBE1_1, puuid: p, shop_tier: 5, pool_size: 9, tier_units: 2, units: 1, locked_units: 1, copies_total: 1, shop_copies_key: "[]"}
-        - {match_id: PBE1_1, puuid: q, shop_tier: 1, pool_size: 30, tier_units: 2, units: 1, locked_units: 0, copies_total: 3, shop_copies_key: "[3]"}
+        - {match_id: PBE1_1, puuid: p, shop_tier: 1, pool_size: 30, tier_units: 3, units: 3, locked_units: 1, copies_total: 21, shop_copies_key: "[9,8,3]", shop_capped_key: "[true,true,false]"}
+        - {match_id: PBE1_1, puuid: p, shop_tier: 4, pool_size: 10, tier_units: 2, units: 2, locked_units: 1, copies_total: 3, shop_copies_key: "[2]", shop_capped_key: "[false]"}
+        - {match_id: PBE1_1, puuid: p, shop_tier: 5, pool_size: 9, tier_units: 2, units: 1, locked_units: 1, copies_total: 1, shop_copies_key: "[]", shop_capped_key: "[]"}
+        - {match_id: PBE1_1, puuid: q, shop_tier: 1, pool_size: 30, tier_units: 2, units: 1, locked_units: 0, copies_total: 3, shop_copies_key: "[3]", shop_capped_key: "[false]"}
 
   - name: board_natural_shops_follow_the_schedule
     model: board_natural_shops

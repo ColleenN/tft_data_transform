@@ -96,10 +96,21 @@ unit_tests:
       - input: ref('metatft_latest_overview')
         format: sql
         rows: |
-          SELECT 'live' AS channel, 1 AS clustering_id, 3 AS stage, '0' AS cluster,
-            PARSE_JSON('[1.5, 0, 2.25]') AS forwards_links, PARSE_JSON('[0.65]') AS backwards_links
+          SELECT 'live' AS channel, CAST(NULL AS STRING) AS tft_set, 1 AS clustering_id,
+            CAST(NULL AS TIMESTAMP) AS clustering_created_at, CAST(NULL AS TIMESTAMP) AS last_updated,
+            CAST(NULL AS INT64) AS sample_size, CAST(NULL AS INT64) AS latest_patch_sample_size, 3 AS stage,
+            '0' AS cluster, CAST(NULL AS STRING) AS name, CAST(NULL AS FLOAT64) AS forwards_link_void,
+            CAST(NULL AS JSON) AS stage_stats, CAST(NULL AS JSON) AS stage_latest_stats, CAST(NULL AS JSON) AS stats,
+            CAST(NULL AS JSON) AS latest_stats, CAST(NULL AS JSON) AS units,
+            PARSE_JSON('[1.5, 0, 2.25]') AS forwards_links, PARSE_JSON('[0.65]') AS backwards_links,
+            CAST(NULL AS JSON) AS extra, CAST(NULL AS TIMESTAMP) AS captured_at, CAST(NULL AS STRING) AS source_object,
+            CAST(NULL AS TIMESTAMP) AS loaded_at
           UNION ALL
-          SELECT 'live', 1, 5, '4', CAST(NULL AS JSON), PARSE_JSON('[0, 3]')
+          SELECT 'live', CAST(NULL AS STRING), 1, CAST(NULL AS TIMESTAMP), CAST(NULL AS TIMESTAMP),
+            CAST(NULL AS INT64), CAST(NULL AS INT64), 5, '4', CAST(NULL AS STRING), CAST(NULL AS FLOAT64),
+            CAST(NULL AS JSON), CAST(NULL AS JSON), CAST(NULL AS JSON), CAST(NULL AS JSON), CAST(NULL AS JSON),
+            CAST(NULL AS JSON), PARSE_JSON('[0, 3]'), CAST(NULL AS JSON), CAST(NULL AS TIMESTAMP),
+            CAST(NULL AS STRING), CAST(NULL AS TIMESTAMP)
     expect:
       rows:
         - {stage: 3, cluster: "0", direction: forwards, linked_stage: 4, linked_cluster: "0", weight: 1.5}
@@ -111,13 +122,15 @@ unit_tests:
     model: metatft_comp_transitions
     given:
       - input: ref('metatft_latest_details')
-        format: sql
-        rows: |
-          SELECT 'live' AS channel, 1 AS clustering_id, 3 AS stage, '0' AS cluster,
-            PARSE_JSON('{"0": {"matchup_count": 3.58}, "8": {"matchup_count": 266.6, "matchup_winrate": 0.8}}') AS transition_from_stats,
-            PARSE_JSON('{"8": {"matchup_count": 10.5}}') AS transition_from_stats_latest,
-            PARSE_JSON('{"2": {"matchup_count": 27.0}}') AS transition_to_stats,
-            CAST(NULL AS JSON) AS transition_to_stats_latest
+        rows:
+          - channel: live
+            clustering_id: 1
+            stage: 3
+            cluster: "0"
+            transition_from_stats: {"0": {matchup_count: 3.58}, "8": {matchup_count: 266.6, matchup_winrate: 0.8}}
+            transition_from_stats_latest: {"8": {matchup_count: 10.5}}
+            transition_to_stats: {"2": {matchup_count: 27.0}}
+            transition_to_stats_latest: null
     expect:
       rows:
         - {direction: from, linked_stage: 2, linked_cluster: "0", matchup_count: 3.58, matchup_winrate: null, latest_matchup_count: null}

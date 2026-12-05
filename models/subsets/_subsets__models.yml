@@ -16,6 +16,32 @@ models:
           arguments:
             combination_of_columns: [match_id, puuid]
 
+  - name: comp_resource_profiles_for
+    description: >
+      Table function: comp_resource_profiles over a subset of boards, given
+      as a table of match_id and puuid (extra columns and repeated boards are
+      fine). Every row carries in_subset, with the subset and the rest of the
+      boards side by side in each group. Z-scores are against the whole
+      field's baselines, not recomputed within the subset. Call it with the
+      TABLE keyword; a CTE works, e.g.
+      WITH kr AS (SELECT match_id, puuid FROM dbt_output.comp_board_inputs
+      WHERE server = 'KR') SELECT * FROM
+      dbt_output.comp_resource_profiles_for(TABLE kr). Each call reads all of
+      board_resource_z_scores unless the outer query filters its channel,
+      patch or resource.
+
+  - name: comp_placement_profiles_for
+    description: >
+      Table function: comp_placement_profiles over a subset of boards, called
+      like comp_resource_profiles_for, with in_subset on every row.
+
+  - name: comp_resource_sensitivity_for
+    description: >
+      Table function: comp_resource_sensitivity over a subset of boards,
+      called like comp_resource_profiles_for. Only the board's side of a pair
+      has to be in the subset; its lobbymates are everyone in its lobby, so
+      in_subset = false rows are pairs led by boards outside it.
+
 unit_tests:
   - name: comp_board_inputs_joins_board_context
     model: comp_board_inputs

@@ -125,6 +125,36 @@ models:
           arguments:
             combination_of_columns: [match_id, puuid]
 
+  - name: placement_regression_sums
+    description: >
+      Summed products for placement_regression, one row per pair of terms
+      (placement, board_gold, craftables and the lobby-relative emblems,
+      radiants, artifacts, tactician items and support items) per set,
+      channel, patch, leveling pattern and has_emblem_granter. Every
+      variable is demeaned within its group and baseline round first.
+      Leaves out AFK-suspected boards, undetermined and no_carry boards, and
+      pattern baseline rounds with fewer than
+      var('regression_min_cell_boards') (30) boards.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [tft_set_number, channel, patch, leveling_pattern, has_emblem_granter, term, other_term]
+
+  - name: placement_regression
+    description: >
+      Placement on board gold and items among boards knocked out in the same
+      round (baseline-round fixed effects), per set, channel, patch,
+      leveling pattern and has_emblem_granter, for groups with at least
+      var('regression_min_boards') (1000) boards. coefficient is placements
+      per gold or per item (negative is better); gold_equivalent is an
+      item's coefficient over board_gold's, the board gold worth the same
+      placement, with a delta-method standard error. Solved by a temporary
+      JavaScript function in the model's sql_header.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [tft_set_number, channel, patch, leveling_pattern, has_emblem_granter, term]
+
   - name: comp_cores
     description: >
       The core sets each family (board_families) plays, per set, channel,
@@ -547,6 +577,82 @@ unit_tests:
         - {puuid: a, craftables: 2, emblems: 1, radiants: 1, artifacts: 0, tactician_items: 0, support_items: 0, has_emblem_granter: false, emblems_vs_lobby: 0.5, radiants_vs_lobby: 0.5, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: -0.5, support_items_vs_lobby: -0.5}
         - {puuid: b, craftables: 0, emblems: 0, radiants: 0, artifacts: 0, tactician_items: 1, support_items: 1, has_emblem_granter: true, emblems_vs_lobby: -0.5, radiants_vs_lobby: -0.5, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.5, support_items_vs_lobby: 0.5}
         - {puuid: c, craftables: 0, emblems: 0, radiants: 0, artifacts: 1, tactician_items: 0, support_items: 0, has_emblem_granter: false, emblems_vs_lobby: 0.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
+
+  - name: placement_regression_sums_demean_by_round
+    model: placement_regression_sums
+    given:
+      - input: ref('board_resource_z_scores')
+        rows:
+          - {match_id: M1, puuid: a, tft_set_number: 19, channel: live, patch: "19.1b", baseline_round: 30, afk_suspected: false, resource: board_gold_mean, value: 300.0}
+          - {match_id: M1, puuid: b, tft_set_number: 19, channel: live, patch: "19.1b", baseline_round: 30, afk_suspected: false, resource: board_gold_mean, value: 200.0}
+          - {match_id: M1, puuid: c, tft_set_number: 19, channel: live, patch: "19.1b", baseline_round: 25, afk_suspected: false, resource: board_gold_mean, value: 150.0}
+          - {match_id: M1, puuid: d, tft_set_number: 19, channel: live, patch: "19.1b", baseline_round: 25, afk_suspected: false, resource: board_gold_mean, value: 100.0}
+          # left out: AFK, and another resource
+          - {match_id: M1, puuid: e, tft_set_number: 19, channel: live, patch: "19.1b", baseline_round: 25, afk_suspected: true, resource: board_gold_mean, value: 50.0}
+          - {match_id: M1, puuid: a, tft_set_number: 19, channel: live, patch: "19.1b", baseline_round: 30, afk_suspected: false, resource: level, value: 9.0}
+      - input: ref('board_cores')
+        rows:
+          - {match_id: M1, puuid: a, leveling_pattern: fast_8}
+          - {match_id: M1, puuid: b, leveling_pattern: fast_8}
+          - {match_id: M1, puuid: c, leveling_pattern: fast_8}
+          - {match_id: M1, puuid: d, leveling_pattern: fast_8}
+          - {match_id: M1, puuid: e, leveling_pattern: fast_8}
+      - input: ref('seed_annotated_boards')
+        rows:
+          - {match_id: M1, puuid: a, placement: 1}
+          - {match_id: M1, puuid: b, placement: 2}
+          - {match_id: M1, puuid: c, placement: 3}
+          - {match_id: M1, puuid: d, placement: 4}
+          - {match_id: M1, puuid: e, placement: 8}
+      - input: ref('board_item_categories')
+        rows:
+          - {match_id: M1, puuid: a, has_emblem_granter: false, craftables: 9, emblems_vs_lobby: 1.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
+          - {match_id: M1, puuid: b, has_emblem_granter: false, craftables: 7, emblems_vs_lobby: -1.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
+          - {match_id: M1, puuid: c, has_emblem_granter: false, craftables: 6, emblems_vs_lobby: 0.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
+          - {match_id: M1, puuid: d, has_emblem_granter: false, craftables: 4, emblems_vs_lobby: 0.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
+          - {match_id: M1, puuid: e, has_emblem_granter: false, craftables: 0, emblems_vs_lobby: 0.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
+    overrides:
+      vars:
+        regression_min_cell_boards: 2
+    expect:
+      rows:
+        # round 30: gold 300/200 demeans to +50/-50, placement 1/2 to -0.5/+0.5; round 25 the same with +25/-25
+        - {term: board_gold, other_term: board_gold, num_boards: 4, num_rounds: 2, total: 6250.0}
+        - {term: board_gold, other_term: craftables, num_boards: 4, num_rounds: 2, total: 150.0}
+        - {term: board_gold, other_term: emblems_vs_lobby, num_boards: 4, num_rounds: 2, total: 100.0}
+        - {term: board_gold, other_term: radiants_vs_lobby, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: board_gold, other_term: artifacts_vs_lobby, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: board_gold, other_term: tactician_items_vs_lobby, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: board_gold, other_term: support_items_vs_lobby, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: board_gold, other_term: placement, num_boards: 4, num_rounds: 2, total: -75.0}
+        - {term: craftables, other_term: craftables, num_boards: 4, num_rounds: 2, total: 4.0}
+        - {term: craftables, other_term: emblems_vs_lobby, num_boards: 4, num_rounds: 2, total: 2.0}
+        - {term: craftables, other_term: radiants_vs_lobby, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: craftables, other_term: artifacts_vs_lobby, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: craftables, other_term: tactician_items_vs_lobby, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: craftables, other_term: support_items_vs_lobby, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: craftables, other_term: placement, num_boards: 4, num_rounds: 2, total: -2.0}
+        - {term: emblems_vs_lobby, other_term: emblems_vs_lobby, num_boards: 4, num_rounds: 2, total: 2.0}
+        - {term: emblems_vs_lobby, other_term: radiants_vs_lobby, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: emblems_vs_lobby, other_term: artifacts_vs_lobby, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: emblems_vs_lobby, other_term: tactician_items_vs_lobby, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: emblems_vs_lobby, other_term: support_items_vs_lobby, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: emblems_vs_lobby, other_term: placement, num_boards: 4, num_rounds: 2, total: -1.0}
+        - {term: radiants_vs_lobby, other_term: radiants_vs_lobby, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: radiants_vs_lobby, other_term: artifacts_vs_lobby, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: radiants_vs_lobby, other_term: tactician_items_vs_lobby, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: radiants_vs_lobby, other_term: support_items_vs_lobby, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: radiants_vs_lobby, other_term: placement, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: artifacts_vs_lobby, other_term: artifacts_vs_lobby, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: artifacts_vs_lobby, other_term: tactician_items_vs_lobby, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: artifacts_vs_lobby, other_term: support_items_vs_lobby, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: artifacts_vs_lobby, other_term: placement, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: tactician_items_vs_lobby, other_term: tactician_items_vs_lobby, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: tactician_items_vs_lobby, other_term: support_items_vs_lobby, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: tactician_items_vs_lobby, other_term: placement, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: support_items_vs_lobby, other_term: support_items_vs_lobby, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: support_items_vs_lobby, other_term: placement, num_boards: 4, num_rounds: 2, total: 0.0}
+        - {term: placement, other_term: placement, num_boards: 4, num_rounds: 2, total: 1.0}
 
   - name: comp_cores_standard_and_variants
     model: comp_cores

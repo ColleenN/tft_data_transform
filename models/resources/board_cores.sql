@@ -37,6 +37,11 @@
 -- whichever gets there first takes the items, so a 1-cost reroll can end with
 -- a 2-cost carry holding the most. When a cheaper core carry also reached 3
 -- stars (costs up to var('reroll_max_cost')), its cost sets the pattern.
+-- A main carry costing up to var('reroll_max_cost') that isn't at 3 stars
+-- doesn't make a reroll on its own: when the board has a pricier itemized
+-- unit at its target star level (a 2-star 4-cost tank behind a 2-star 3-cost
+-- carry, say), the board leveled past its carry, and the cheapest such
+-- unit's cost sets the pattern, the way the cheapest carry sets the core's.
 -- Before var('leveling_pattern_from_stage'), nearly every board itemizes
 -- cheap units, so the pattern is undetermined.
 --
@@ -92,6 +97,14 @@ core_costs AS (
         MIN(IF(cost <= {{ var('reroll_max_cost', 3) }} AND tier >= 3, cost, NULL)) AS reroll_cost
     FROM itemized_units
     WHERE side = 'carry' AND full_items >= {{ core_min_full_items }}
+    GROUP BY match_id, puuid
+),
+
+target_star_costs AS (
+    SELECT match_id, puuid, MIN(cost) AS target_star_cost
+    FROM itemized_units
+    WHERE cost > {{ var('reroll_max_cost', 3) }}
+        AND tier >= IF(cost <= {{ var('two_star_target_max_cost', 5) }}, 2, 1)
     GROUP BY match_id, puuid
 ),
 
@@ -245,12 +258,16 @@ FROM            {{ ref('seed_annotated_boards') }} AS boards
     LEFT JOIN   tank_caps AS tank_cap_units USING (match_id, puuid)
     LEFT JOIN   core_units USING (match_id, puuid)
     LEFT JOIN   core_costs USING (match_id, puuid)
+    LEFT JOIN   target_star_costs USING (match_id, puuid)
     LEFT JOIN   {{ ref('seed_round_schedule') }} AS schedule
         ON schedule.set_num = boards.tft_set_number
         AND schedule.round_num = boards.last_round
     LEFT JOIN   {{ ref('seed_leveling_patterns') }} AS patterns
         ON patterns.set_num = boards.tft_set_number
-        AND patterns.carry_cost = LEAST(
-            carry_units.top_units[SAFE_OFFSET(0)].cost,
-            IFNULL(core_costs.reroll_cost, carry_units.top_units[SAFE_OFFSET(0)].cost)
-        )
+        AND patterns.carry_cost = CASE
+            WHEN core_costs.reroll_cost IS NOT NULL
+                THEN LEAST(carry_units.top_units[SAFE_OFFSET(0)].cost, core_costs.reroll_cost)
+            WHEN carry_units.top_units[SAFE_OFFSET(0)].cost <= {{ var('reroll_max_cost', 3) }}
+                THEN IFNULL(target_star_costs.target_star_cost, carry_units.top_units[SAFE_OFFSET(0)].cost)
+            ELSE carry_units.top_units[SAFE_OFFSET(0)].cost
+        END

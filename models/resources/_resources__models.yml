@@ -87,7 +87,11 @@ models:
       describes the comp without depending on which carry got the items.
       leveling_pattern comes from the main core carry's cost, or from a
       cheaper core carry at 3 stars costing up to var('reroll_max_cost') (3),
-      since a reroll's items go to whichever carry reached 3 stars first: undetermined
+      since a reroll's items go to whichever carry reached 3 stars first.
+      A main carry costing up to that which isn't at 3 stars gives way to
+      the cheapest itemized unit at its target star level costing more (a
+      2-star 4-cost tank behind a 2-star 3-cost carry is fast_8), and keeps
+      its own cost when there's none. It's undetermined
       before var('leveling_pattern_from_stage') (4 by default), no_carry when
       no carry holds a full item, and unclassified when
       seed_leveling_patterns has no row for the cost.
@@ -420,6 +424,23 @@ unit_tests:
           - {match_id: PBE1_1, puuid: m, character_id: H, tier: 3, unit_instance_index: 1, num_components: 0, num_craftables: 1, num_swords: 1, num_belts: 1}
           - {match_id: PBE1_1, puuid: m, character_id: G, tier: 2, unit_instance_index: 1, num_components: 0}
           - {match_id: PBE1_1, puuid: m, character_id: G, tier: 2, unit_instance_index: 1, num_components: 0}
+          # p: 3-cost carry M is 2 stars, so the 2-star 4-cost tank L at its target star sets the pattern
+          - {match_id: PBE1_1, puuid: p, character_id: M, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: p, character_id: M, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: p, character_id: M, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: p, character_id: L, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: p, character_id: L, tier: 2, unit_instance_index: 1, num_components: 0}
+          # q: L is only 1 star, so nothing is at its target star and M's cost stands
+          - {match_id: PBE1_1, puuid: q, character_id: M, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: q, character_id: M, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: q, character_id: L, tier: 1, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: q, character_id: L, tier: 1, unit_instance_index: 1, num_components: 0}
+          # r: 4-cost L (1 item) and 5-cost tank cap N are both 2 stars; the cheaper one sets the pattern
+          - {match_id: PBE1_1, puuid: r, character_id: P, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: r, character_id: P, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: r, character_id: L, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: r, character_id: N, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: PBE1_1, puuid: r, character_id: N, tier: 2, unit_instance_index: 1, num_components: 0}
       - input: ref('seed_annotated_units')
         rows:
           - {match_id: PBE1_1, puuid: a, character_id: X, tier: 3, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicCaster, shop_unit: true}
@@ -460,6 +481,13 @@ unit_tests:
           - {match_id: PBE1_1, puuid: l, character_id: G, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_MagicCaster, shop_unit: true}
           - {match_id: PBE1_1, puuid: m, character_id: H, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_AttackTank, shop_unit: true}
           - {match_id: PBE1_1, puuid: m, character_id: G, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_MagicCaster, shop_unit: true}
+          - {match_id: PBE1_1, puuid: p, character_id: M, tier: 2, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicCaster, shop_unit: true}
+          - {match_id: PBE1_1, puuid: p, character_id: L, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_Tank, shop_unit: true}
+          - {match_id: PBE1_1, puuid: q, character_id: M, tier: 2, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicCaster, shop_unit: true}
+          - {match_id: PBE1_1, puuid: q, character_id: L, tier: 1, unit_instance_index: 1, rarity: 4, role: DA_Role_Tank, shop_unit: true}
+          - {match_id: PBE1_1, puuid: r, character_id: P, tier: 2, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, shop_unit: true}
+          - {match_id: PBE1_1, puuid: r, character_id: L, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_Tank, shop_unit: true}
+          - {match_id: PBE1_1, puuid: r, character_id: N, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_Tank, shop_unit: true}
       - input: ref('seed_annotated_boards')
         rows:
           - {match_id: PBE1_1, puuid: a, tft_set_number: 19, last_round: 26}
@@ -477,6 +505,9 @@ unit_tests:
           - {match_id: PBE1_1, puuid: m, tft_set_number: 19, last_round: 26}
           - {match_id: PBE1_1, puuid: n, tft_set_number: 19, last_round: 26}
           - {match_id: PBE1_1, puuid: o, tft_set_number: 19, last_round: 26}
+          - {match_id: PBE1_1, puuid: p, tft_set_number: 19, last_round: 26}
+          - {match_id: PBE1_1, puuid: q, tft_set_number: 19, last_round: 26}
+          - {match_id: PBE1_1, puuid: r, tft_set_number: 19, last_round: 26}
       - input: ref('set_hero_augment_units')
         rows:
           - {source_object: a.gz, set_num: 19, api_name: H, augment_api_name: H_HEROAUGMENT, hero_form_api_name: null}
@@ -509,6 +540,9 @@ unit_tests:
         - {puuid: n, main_carry_character_id: P, secondary_carry_character_id: O, main_tank_character_id: B, core_set: B + O + P, cap_character_id: E, cap_full_items: 3, tank_cap_character_id: D, leveling_pattern: reroll_5, target_star_set: "O + P"}
         - {puuid: o, main_carry_character_id: E, secondary_carry_character_id: P, main_tank_character_id: null, core_set: E + P, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_6, target_star_set: "E + P"}
         - {puuid: m, main_carry_character_id: G, secondary_carry_character_id: null, main_tank_character_id: H, core_set: G + H, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: fast_9, target_star_set: "G + H"}
+        - {puuid: p, main_carry_character_id: M, secondary_carry_character_id: null, main_tank_character_id: L, core_set: L + M, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: fast_8, target_star_set: "L"}
+        - {puuid: q, main_carry_character_id: M, secondary_carry_character_id: null, main_tank_character_id: L, core_set: L + M, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_7, target_star_set: ""}
+        - {puuid: r, main_carry_character_id: P, secondary_carry_character_id: null, main_tank_character_id: L, core_set: P, cap_character_id: null, cap_full_items: null, tank_cap_character_id: N, leveling_pattern: fast_8, target_star_set: "L"}
 
   - name: board_families_merge_one_unit_variants
     model: board_families

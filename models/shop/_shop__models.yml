@@ -65,6 +65,11 @@ models:
             where: "slots_contested_p80 IS NOT NULL"
       - dbt_utils.expression_is_true:
           arguments:
+            expression: "slots_contested_p50 >= slots_p50 - 0.01"
+          config:
+            where: "slots_contested_p50 IS NOT NULL AND shop_capped_key LIKE '%true%'"
+      - dbt_utils.expression_is_true:
+          arguments:
             expression: "contested_hit_chance BETWEEN 0 AND 1"
           config:
             where: "contested_hit_chance IS NOT NULL"

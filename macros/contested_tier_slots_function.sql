@@ -1,6 +1,6 @@
 {#
-  contested_tier_slots(tier_units, pool_size, copies): tier_slots for a player
-  when a second player wants the same board. The two alternate shops, each
+  contested_tier_slots(tier_units, pool_size, copies, capped): tier_slots for a
+  player when a second player wants the same board. The two alternate shops, each
   buying every copy it still needs, so the slots counted are the player's own.
 
   In each player's own time every copy left in the pool rings at rate 1 for
@@ -9,7 +9,11 @@
   buys at rate pool_size - i - j while i < k, the player at the same rate
   while j < k. The player's chance of holding k by time t comes from that
   chain, and units race independently, so the tier is done with the product.
-  Its slots are its own rings of the pool, which both players shrink.
+  Its slots are its own rings of the pool, which both players shrink, less a
+  capped unit's copies once the player has it at 3 stars, which stop showing
+  up for that player. The rival hides the same units once it finishes them,
+  and since both want the same board their visible pools stay alike, so their
+  own times are still taken to run together.
 
   When two players together need more copies than the pool holds, the player
   may never finish: hit_chance is its chance of finishing at all, and a
@@ -24,11 +28,12 @@
 {%- endmacro %}
 
 {% macro create_contested_tier_slots_function() %}
-CREATE OR REPLACE FUNCTION {{ contested_tier_slots_function() }}(tier_units FLOAT64, pool_size FLOAT64, copies ARRAY<FLOAT64>)
+CREATE OR REPLACE FUNCTION {{ contested_tier_slots_function() }}(tier_units FLOAT64, pool_size FLOAT64, copies ARRAY<FLOAT64>, capped ARRAY<BOOL>)
 RETURNS STRUCT<mean FLOAT64, p50 FLOAT64, p80 FLOAT64, hit_chance FLOAT64>
 LANGUAGE js AS r"""
 const units = tier_units, pool = pool_size;
-const needs = copies.filter(k => k > 0);
+const wanted = copies.map((k, i) => ({k, capped: !!capped[i]})).filter(u => u.k > 0);
+const needs = wanted.map(u => u.k);
 if (needs.length === 0) return {mean: 0, p50: 0, p80: 0, hit_chance: 1};
 if (needs.some(k => k > pool)) return null;
 
@@ -81,14 +86,17 @@ function advance(chain, dt) {
 }
 
 function measure(chain) {
-  let done = 0, bought = 0, live = 0;
+  let done = 0, bought = 0, live = 0, hidden = 0;
   chain.states.forEach(([i, j], n) => {
     const q = chain.p[n];
-    if (j === chain.k) done += q;
+    if (j === chain.k) {
+      done += q;
+      hidden += q * (pool - i - j);
+    }
     bought += q * (i + j);
     if (chain.live[n]) live += q;
   });
-  return {done, bought, live};
+  return {done, bought, live, hidden};
 }
 
 const chains = {};
@@ -106,7 +114,8 @@ while (t < tMax) {
     live = Math.max(live, now[k].live);
   }
   const bought = needs.reduce((s, k) => s + now[k].bought, 0);
-  const step = (total - bought) * dt;
+  const hidden = wanted.reduce((s, u) => s + (u.capped ? now[u.k].hidden : 0), 0);
+  const step = (total - bought - hidden) * dt;
   const nextDone = needs.reduce((prod, k) => prod * now[k].done, 1);
   mean += (1 - (done + nextDone) / 2) * step;
   slots += step;

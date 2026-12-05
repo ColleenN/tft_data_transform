@@ -3,8 +3,10 @@
 -- shows up in the next shop once unlocked. Every slot of a tier shows a copy
 -- from that tier's pool, which holds pool_size copies of each of tier_units
 -- units: the tier's open units plus the locked units this board unlocked
--- (its locked units on the board, the only ones match data shows). Units
--- given straight to the player (board_shop_units) need nothing from the shop.
+-- (its locked units on the board, the only ones match data shows). A unit
+-- held at 3 stars stops showing up in the player's shop once bought (capped).
+-- Units given straight to the player (board_shop_units) need nothing from the
+-- shop.
 
 WITH boards AS (
     SELECT match_id, tft_set_number AS set_num, reference_source_object
@@ -16,7 +18,8 @@ board_units AS (
         units.match_id, units.puuid, units.character_id, units.rarity AS cost,
         IFNULL(units.unlockable, FALSE) AS locked,
         SUM(CAST(POWER(3, units.tier - 1) AS INT64)) AS copies,
-        SUM(CAST(POWER(3, units.tier - 1) AS INT64)) - IF(LOGICAL_OR(IFNULL(units.unlockable, FALSE)), 1, 0) AS shop_copies
+        SUM(CAST(POWER(3, units.tier - 1) AS INT64)) - IF(LOGICAL_OR(IFNULL(units.unlockable, FALSE)), 1, 0) AS shop_copies,
+        LOGICAL_OR(units.tier >= {{ var('shop_max_star', 3) }}) AS capped
     FROM {{ ref('board_shop_units') }} AS units
     WHERE NOT units.granted
     GROUP BY units.match_id, units.puuid, units.character_id, units.rarity, locked
@@ -40,7 +43,8 @@ board_tiers AS (
         COUNT(*) AS units,
         COUNTIF(board_units.locked) AS locked_units,
         SUM(board_units.copies) AS copies_total,
-        ARRAY_AGG(NULLIF(board_units.shop_copies, 0) IGNORE NULLS ORDER BY board_units.shop_copies DESC) AS shop_copies
+        ARRAY_AGG(NULLIF(board_units.shop_copies, 0) IGNORE NULLS ORDER BY board_units.shop_copies DESC, board_units.capped DESC) AS shop_copies,
+        ARRAY_AGG(IF(board_units.shop_copies > 0, board_units.capped, NULL) IGNORE NULLS ORDER BY board_units.shop_copies DESC, board_units.capped DESC) AS shop_capped
     FROM            board_units
         INNER JOIN  boards USING (match_id)
         INNER JOIN  {{ ref('seed_shop_pools') }} AS pools
@@ -53,7 +57,11 @@ board_tiers AS (
 )
 
 SELECT
-    * REPLACE (COALESCE(shop_copies, ARRAY<INT64>[]) AS shop_copies),
-    -- Arrays can't be grouped or joined on, so downstream models key on this.
-    TO_JSON_STRING(COALESCE(shop_copies, ARRAY<INT64>[])) AS shop_copies_key
+    * REPLACE (
+        COALESCE(shop_copies, ARRAY<INT64>[]) AS shop_copies,
+        COALESCE(shop_capped, ARRAY<BOOL>[]) AS shop_capped
+    ),
+    -- Arrays can't be grouped or joined on, so downstream models key on these.
+    TO_JSON_STRING(COALESCE(shop_copies, ARRAY<INT64>[])) AS shop_copies_key,
+    TO_JSON_STRING(COALESCE(shop_capped, ARRAY<BOOL>[])) AS shop_capped_key
 FROM board_tiers

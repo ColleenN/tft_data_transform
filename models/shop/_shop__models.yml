@@ -57,9 +57,9 @@ models:
             expression: "slots_p50 <= slots_p80"
       - dbt_utils.expression_is_true:
           arguments:
-            expression: "slots_contested_p50 >= slots_p50 - 0.01"
+            expression: "slots_contested_p50 <= slots_contested_p80"
           config:
-            where: "slots_contested_p50 IS NOT NULL"
+            where: "slots_contested_p80 IS NOT NULL"
       - dbt_utils.expression_is_true:
           arguments:
             expression: "contested_hit_chance BETWEEN 0 AND 1"

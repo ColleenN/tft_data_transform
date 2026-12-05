@@ -42,6 +42,17 @@ models:
       has to be in the subset; its lobbymates are everyone in its lobby, so
       in_subset = false rows are pairs led by boards outside it.
 
+  - name: placement_regression_for
+    description: >
+      Table function: placement_regression over a subset of boards. Takes the
+      subset (as comp_resource_profiles_for does), the smallest group to fit
+      (placement_regression uses 1000) and the smallest elimination-round
+      cell to keep (it uses 30), e.g.
+      placement_regression_for(TABLE kr, 1000, 30). The subset and the rest
+      are fit separately, each demeaned within its own round cells, with
+      in_subset on every row. Lower the minimums for small subsets, keeping
+      the standard errors in view.
+
 unit_tests:
   - name: comp_board_inputs_joins_board_context
     model: comp_board_inputs

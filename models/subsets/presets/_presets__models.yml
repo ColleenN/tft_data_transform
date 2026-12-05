@@ -12,6 +12,22 @@ models:
   - name: preset_one_radiant
     description: Boards holding exactly one radiant item.
 
+  - name: comp_resource_profiles_presets
+    description: >
+      comp_resource_profiles_for run for every preset in var('comp_presets'),
+      with preset as the first column: each group has the preset's boards
+      (in_subset = true) and every other board side by side.
+  - name: comp_placement_profiles_presets
+    description: comp_placement_profiles_for run for every preset, as comp_resource_profiles_presets.
+  - name: comp_resource_sensitivity_presets
+    description: comp_resource_sensitivity_for run for every preset, as comp_resource_profiles_presets.
+  - name: placement_regression_presets
+    description: >
+      placement_regression_for run for every preset with placement_regression's
+      own minimums (var('regression_min_boards') and
+      var('regression_min_cell_boards')), as comp_resource_profiles_presets.
+      Groups too small to fit within a preset are left out.
+
 unit_tests:
   - name: preset_lobby_three_emblems_needs_every_board
     model: preset_lobby_three_emblems

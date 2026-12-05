@@ -319,10 +319,12 @@ unit_tests:
     model: metatft_comp_board_size_rounds
     given:
       - input: ref('metatft_latest_details')
-        format: sql
-        rows: |
-          SELECT 'live' AS channel, 1 AS clustering_id, 3 AS stage, '0' AS cluster,
-            PARSE_JSON('{"5": {"matchup_count": 1500, "rounds": {"3-1": {"matchup_count": 644}, "3-2": {"matchup_count": 458}}}}') AS num_units
+        rows:
+          - channel: live
+            clustering_id: 1
+            stage: 3
+            cluster: "0"
+            num_units: {"5": {"matchup_count": 1500, "rounds": {"3-1": {"matchup_count": 644}, "3-2": {"matchup_count": 458}}}}
     expect:
       rows:
         - {board_size: 5, round_label: "3-1", round_stage: 3, stage_round: 1, matchup_count: 644}
@@ -332,10 +334,12 @@ unit_tests:
     model: metatft_comp_board_sizes
     given:
       - input: ref('metatft_latest_details')
-        format: sql
-        rows: |
-          SELECT 'live' AS channel, 1 AS clustering_id, 3 AS stage, '0' AS cluster,
-            PARSE_JSON('{"5": {"matchup_count": 1500, "rounds": {}}, "9": {"matchup_count": 2, "avg_hp": null}}') AS num_units
+        rows:
+          - channel: live
+            clustering_id: 1
+            stage: 3
+            cluster: "0"
+            num_units: {"5": {"matchup_count": 1500, "rounds": {}}, "9": {"matchup_count": 2, "avg_hp": null}}
     expect:
       rows:
         - {board_size: 5, matchup_count: 1500, avg_hp: null}
@@ -345,11 +349,13 @@ unit_tests:
     model: metatft_comp_splits
     given:
       - input: ref('metatft_latest_details')
-        format: sql
-        rows: |
-          SELECT 'live' AS channel, 1 AS clustering_id, 3 AS stage, '0' AS cluster,
-            PARSE_JSON('{"DIAMOND": {"matchup_count": 900}, "GOLD": {"matchup_count": 300}}') AS ranks,
-            PARSE_JSON('{"NA1": {"matchup_count": 700}}') AS servers
+        rows:
+          - channel: live
+            clustering_id: 1
+            stage: 3
+            cluster: "0"
+            ranks: {"DIAMOND": {"matchup_count": 900}, "GOLD": {"matchup_count": 300}}
+            servers: {"NA1": {"matchup_count": 700}}
     expect:
       rows:
         - {split_type: rank, split_value: DIAMOND, matchup_count: 900}

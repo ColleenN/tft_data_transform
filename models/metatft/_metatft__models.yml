@@ -80,6 +80,34 @@ models:
           arguments:
             combination_of_columns: [channel, clustering_id, stage, cluster, character_id, board_position]
 
+  - name: metatft_comp_items
+    description: >
+      A comp's stats by item, over every unit that held it. item_api_name is
+      uppercased like the match records'.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [channel, clustering_id, stage, cluster, item_api_name]
+
+  - name: metatft_comp_item_holders
+    description: >
+      A comp's stats by item and the unit holding it, for every holder (wider
+      than metatft_comp_unit_items, which MetaTFT only fills for some units).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [channel, clustering_id, stage, cluster, item_api_name, character_id]
+
+  - name: metatft_comp_variations
+    description: >
+      The unit sets MetaTFT groups under a comp as its variations, one row
+      each, in MetaTFT's order (variation_index). units is MetaTFT's
+      comma-joined list; character_ids is the same uppercased.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [channel, clustering_id, stage, cluster, variation_index]
+
 unit_tests:
   - name: metatft_latest_overview_newest_copy_per_clustering
     model: metatft_latest_overview
@@ -196,3 +224,41 @@ unit_tests:
       rows:
         - {character_id: DA_ANNIE19, board_position: D1, matchup_count: 934}
         - {character_id: DA_ANNIE19, board_position: A4, matchup_count: 2645}
+
+  - name: metatft_comp_item_holders_by_unit
+    model: metatft_comp_item_holders
+    given:
+      - input: ref('metatft_latest_details')
+        format: sql
+        rows: |
+          SELECT 'live' AS channel, 1 AS clustering_id, 3 AS stage, '0' AS cluster,
+            PARSE_JSON('{"DA_GargoyleStoneplate": {"matchup_count": 2500, "units": {"DA_Amumu19": {"matchup_count": 15}, "DA_Annie19": {"matchup_count": 2010}}}}') AS items
+    expect:
+      rows:
+        - {item_api_name: DA_GARGOYLESTONEPLATE, character_id: DA_AMUMU19, matchup_count: 15}
+        - {item_api_name: DA_GARGOYLESTONEPLATE, character_id: DA_ANNIE19, matchup_count: 2010}
+
+  - name: metatft_comp_items_by_item
+    model: metatft_comp_items
+    given:
+      - input: ref('metatft_latest_details')
+        format: sql
+        rows: |
+          SELECT 'live' AS channel, 1 AS clustering_id, 3 AS stage, '0' AS cluster,
+            PARSE_JSON('{"DA_GargoyleStoneplate": {"matchup_count": 2500, "units": {"DA_Annie19": {"matchup_count": 2010}}}}') AS items
+    expect:
+      rows:
+        - {item_api_name: DA_GARGOYLESTONEPLATE, matchup_count: 2500}
+
+  - name: metatft_comp_variations_in_order
+    model: metatft_comp_variations
+    given:
+      - input: ref('metatft_latest_details')
+        format: sql
+        rows: |
+          SELECT 'live' AS channel, 1 AS clustering_id, 3 AS stage, '0' AS cluster,
+            PARSE_JSON('[{"units": "DA_Annie19,DA_Lux19", "matchup_count": 404}, {"units": "DA_Lux19", "matchup_count": 103, "final_place_avg": null}]') AS variations
+    expect:
+      rows:
+        - {variation_index: 0, units: "DA_Annie19,DA_Lux19", matchup_count: 404, final_place_avg: null}
+        - {variation_index: 1, units: DA_Lux19, matchup_count: 103, final_place_avg: null}

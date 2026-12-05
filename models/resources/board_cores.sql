@@ -37,6 +37,11 @@
 -- whichever gets there first takes the items, so a 1-cost reroll can end with
 -- a 2-cost carry holding the most. When a cheaper core carry also reached 3
 -- stars (costs up to var('reroll_max_cost')), its cost sets the pattern.
+-- On a board with such a reroll carry, a cheaper carry at 3 stars counts
+-- even holding fewer items, or none: it still had to be rerolled, and it
+-- can end up unitemized when another carry got there first. Only costs
+-- under var('reroll_cap_min_cost_gap') below the reroll carry count, since
+-- costs further apart aren't rerolled together.
 -- A main carry costing up to var('reroll_max_cost') that isn't at 3 stars
 -- doesn't make a reroll on its own: when the board has a pricier itemized
 -- unit at its target star level (a 2-star 4-cost tank behind a 2-star 3-cost
@@ -90,7 +95,7 @@ itemized_units AS (
     WHERE units.shop_unit AND unit_items.full_items > 0
 ),
 
-core_costs AS (
+itemized_core_costs AS (
     SELECT
         match_id, puuid,
         MIN(cost) AS core_cost,
@@ -98,6 +103,24 @@ core_costs AS (
     FROM itemized_units
     WHERE side = 'carry' AND full_items >= {{ core_min_full_items }}
     GROUP BY match_id, puuid
+),
+
+core_costs AS (
+    SELECT
+        itemized_core_costs.match_id, itemized_core_costs.puuid, itemized_core_costs.core_cost,
+        LEAST(itemized_core_costs.reroll_cost, IFNULL(MIN(units.rarity), itemized_core_costs.reroll_cost))
+            AS reroll_cost
+    FROM            itemized_core_costs
+        LEFT JOIN   {{ ref('seed_annotated_units') }} AS units
+            ON units.match_id = itemized_core_costs.match_id
+            AND units.puuid = itemized_core_costs.puuid
+            AND units.shop_unit
+            AND units.tier >= 3
+            AND units.role NOT LIKE '%Tank%'
+            AND units.rarity > itemized_core_costs.reroll_cost - {{ var('reroll_cap_min_cost_gap', 2) }}
+    GROUP BY
+        itemized_core_costs.match_id, itemized_core_costs.puuid,
+        itemized_core_costs.core_cost, itemized_core_costs.reroll_cost
 ),
 
 target_star_costs AS (

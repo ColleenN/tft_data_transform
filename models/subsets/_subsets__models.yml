@@ -1,0 +1,54 @@
+version: 2
+
+models:
+  - name: comp_board_inputs
+    description: >
+      One row per board with what a subset is usually picked by: server
+      (the match ID's prefix), placement, elimination round and stage, the
+      board's core, caps and leveling pattern (every board_cores column),
+      family, and item counts (every board_item_categories column). A
+      subset is any query returning match_id and puuid; this table is the
+      usual place to start one, and other tables can be joined in (units,
+      lobbymates) for anything it lacks. Boards with no reference build
+      aren't here, since no comp model covers them.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [match_id, puuid]
+
+unit_tests:
+  - name: comp_board_inputs_joins_board_context
+    model: comp_board_inputs
+    given:
+      - input: ref('seed_annotated_boards')
+        rows:
+          - {match_id: EUW1_1, puuid: a, tft_set_number: 19, placement: 1, last_round: 34}
+          - {match_id: EUW1_1, puuid: b, tft_set_number: 19, placement: 8, last_round: 12}
+          # no reference build: left out
+          - {match_id: EUW1_2, puuid: a, tft_set_number: 19, placement: 1, last_round: 34}
+      - input: ref('match_reference_snapshots')
+        rows:
+          - {match_id: EUW1_1, channel: live, patch: 19.1b, base_patch: "19.1"}
+      - input: ref('board_cores')
+        rows:
+          - {match_id: EUW1_1, puuid: a, tft_set_number: 19, leveling_pattern: fast_8, main_carry_character_id: X}
+      - input: ref('board_families')
+        rows:
+          - {match_id: EUW1_1, puuid: a, family: T + X}
+      - input: ref('board_item_categories')
+        rows:
+          - {match_id: EUW1_1, puuid: a, tft_set_number: 19, radiants: 1, has_emblem_granter: false}
+          - {match_id: EUW1_1, puuid: b, tft_set_number: 19, radiants: 0, has_emblem_granter: false}
+      - input: ref('board_resources')
+        rows:
+          - {match_id: EUW1_1, puuid: a, resource: level, afk_suspected: false}
+          - {match_id: EUW1_1, puuid: a, resource: num_items, afk_suspected: false}
+          - {match_id: EUW1_1, puuid: b, resource: level, afk_suspected: true}
+      - input: ref('seed_round_schedule')
+        rows:
+          - {set_num: 19, round_num: 34, stage: 6, round_label: 6-2}
+          - {set_num: 19, round_num: 12, stage: 3, round_label: 3-1}
+    expect:
+      rows:
+        - {match_id: EUW1_1, puuid: a, server: EUW1, patch: 19.1b, last_stage: 6, last_round_label: 6-2, afk_suspected: false, family: T + X, leveling_pattern: fast_8, main_carry_character_id: X, radiants: 1}
+        - {match_id: EUW1_1, puuid: b, server: EUW1, patch: 19.1b, last_stage: 3, last_round_label: 3-1, afk_suspected: true, family: null, leveling_pattern: null, main_carry_character_id: null, radiants: 0}

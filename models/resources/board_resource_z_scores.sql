@@ -1,3 +1,5 @@
+{{ config(cluster_by=['channel', 'patch', 'resource']) }}
+
 SELECT
     resources.match_id,
     resources.puuid,

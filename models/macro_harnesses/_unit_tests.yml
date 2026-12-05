@@ -61,3 +61,120 @@ unit_tests:
     expect:
       rows:
         - {match_id: NA1_6}
+
+  - name: comp_resource_profiles_subset_and_rest
+    model: harness_comp_resource_profiles_subset
+    given:
+      - input: ref('board_resource_z_scores')
+        rows:
+          - {match_id: PBE1_1, puuid: a, tft_set_number: 19, channel: pbe, patch: "19.1", baseline_round: 26, afk_suspected: false, resource: num_items, z_score: 1.0}
+          - {match_id: PBE1_1, puuid: b, tft_set_number: 19, channel: pbe, patch: "19.1", baseline_round: 26, afk_suspected: false, resource: num_items, z_score: 0.0}
+          - {match_id: PBE1_1, puuid: c, tft_set_number: 19, channel: pbe, patch: "19.1", baseline_round: 26, afk_suspected: false, resource: num_items, z_score: -0.25}
+      - input: ref('board_cores')
+        rows:
+          - {match_id: PBE1_1, puuid: a, leveling_pattern: reroll_7, main_carry_character_id: X}
+          - {match_id: PBE1_1, puuid: b, leveling_pattern: reroll_7, main_carry_character_id: X}
+          - {match_id: PBE1_1, puuid: c, leveling_pattern: reroll_7, main_carry_character_id: Y}
+      - input: ref('board_families')
+        rows:
+          - {match_id: PBE1_1, puuid: a, family: T + X}
+          - {match_id: PBE1_1, puuid: b, family: T + X}
+          - {match_id: PBE1_1, puuid: c, family: T + Y}
+      - input: ref('seed_round_schedule')
+        rows:
+          - {set_num: 19, round_num: 26, stage: 5}
+      - input: ref('comp_board_inputs')
+        rows:
+          - {match_id: PBE1_1, puuid: a}
+          # a board listed twice still counts once
+          - {match_id: PBE1_1, puuid: a}
+          - {match_id: PBE1_1, puuid: c}
+    expect:
+      rows:
+        - {in_subset: true, group_level: leveling_pattern, group_key: reroll_7, num_boards: 2, mean_z_score: 0.375}
+        - {in_subset: false, group_level: leveling_pattern, group_key: reroll_7, num_boards: 1, mean_z_score: 0.0}
+        - {in_subset: true, group_level: carry, group_key: X, num_boards: 1, mean_z_score: 1.0}
+        - {in_subset: false, group_level: carry, group_key: X, num_boards: 1, mean_z_score: 0.0}
+        - {in_subset: true, group_level: carry, group_key: Y, num_boards: 1, mean_z_score: -0.25}
+        - {in_subset: true, group_level: family, group_key: T + X, num_boards: 1, mean_z_score: 1.0}
+        - {in_subset: false, group_level: family, group_key: T + X, num_boards: 1, mean_z_score: 0.0}
+        - {in_subset: true, group_level: family, group_key: T + Y, num_boards: 1, mean_z_score: -0.25}
+
+  - name: comp_placement_profiles_subset_and_rest
+    model: harness_comp_placement_profiles_subset
+    given:
+      - input: ref('seed_annotated_boards')
+        rows:
+          - {match_id: PBE1_1, puuid: a, tft_set_number: 19, placement: 1, last_round: 34}
+          - {match_id: PBE1_1, puuid: b, tft_set_number: 19, placement: 3, last_round: 32}
+          - {match_id: PBE1_1, puuid: c, tft_set_number: 19, placement: 4, last_round: 30}
+          - {match_id: PBE1_1, puuid: d, tft_set_number: 19, placement: 8, last_round: 20}
+      - input: ref('board_cores')
+        rows:
+          - {match_id: PBE1_1, puuid: a, leveling_pattern: reroll_7, main_carry_character_id: X}
+          - {match_id: PBE1_1, puuid: b, leveling_pattern: reroll_7, main_carry_character_id: X}
+          - {match_id: PBE1_1, puuid: c, leveling_pattern: reroll_7, main_carry_character_id: Y}
+          - {match_id: PBE1_1, puuid: d, leveling_pattern: reroll_7, main_carry_character_id: Y}
+      - input: ref('board_families')
+        rows:
+          - {match_id: PBE1_1, puuid: a, family: T + X}
+          - {match_id: PBE1_1, puuid: b, family: T + X}
+          - {match_id: PBE1_1, puuid: c, family: T + Y}
+          - {match_id: PBE1_1, puuid: d, family: U + Y}
+      - input: ref('match_reference_snapshots')
+        rows:
+          - {match_id: PBE1_1, channel: pbe, patch: "19.1"}
+      - input: ref('comp_board_inputs')
+        rows:
+          - {match_id: PBE1_1, puuid: a}
+          - {match_id: PBE1_1, puuid: d}
+    expect:
+      rows:
+        - {in_subset: true, group_level: leveling_pattern, group_key: reroll_7, num_boards: 2, avg_placement: 4.5, top_4_rate: 0.5}
+        - {in_subset: false, group_level: leveling_pattern, group_key: reroll_7, num_boards: 2, avg_placement: 3.5, top_4_rate: 1.0}
+        - {in_subset: true, group_level: carry, group_key: X, num_boards: 1, avg_placement: 1.0, top_4_rate: 1.0}
+        - {in_subset: false, group_level: carry, group_key: X, num_boards: 1, avg_placement: 3.0, top_4_rate: 1.0}
+        - {in_subset: true, group_level: carry, group_key: Y, num_boards: 1, avg_placement: 8.0, top_4_rate: 0.0}
+        - {in_subset: false, group_level: carry, group_key: Y, num_boards: 1, avg_placement: 4.0, top_4_rate: 1.0}
+        - {in_subset: true, group_level: family, group_key: T + X, num_boards: 1, avg_placement: 1.0, top_4_rate: 1.0}
+        - {in_subset: false, group_level: family, group_key: T + X, num_boards: 1, avg_placement: 3.0, top_4_rate: 1.0}
+        - {in_subset: false, group_level: family, group_key: T + Y, num_boards: 1, avg_placement: 4.0, top_4_rate: 1.0}
+        - {in_subset: true, group_level: family, group_key: U + Y, num_boards: 1, avg_placement: 8.0, top_4_rate: 0.0}
+
+  - name: comp_resource_sensitivity_subset_pairs_with_whole_lobby
+    model: harness_comp_resource_sensitivity_subset
+    given:
+      - input: ref('board_resource_z_scores')
+        rows:
+          - {match_id: PBE1_1, puuid: a, tft_set_number: 19, channel: pbe, patch: "19.1", afk_suspected: false, resource: level, z_score: 1.0}
+          - {match_id: PBE1_1, puuid: b, tft_set_number: 19, channel: pbe, patch: "19.1", afk_suspected: false, resource: level, z_score: 0.0}
+          - {match_id: PBE1_1, puuid: c, tft_set_number: 19, channel: pbe, patch: "19.1", afk_suspected: false, resource: level, z_score: -1.0}
+      - input: ref('seed_annotated_boards')
+        rows:
+          - {match_id: PBE1_1, puuid: a, placement: 1}
+          - {match_id: PBE1_1, puuid: b, placement: 2}
+          - {match_id: PBE1_1, puuid: c, placement: 3}
+      - input: ref('board_cores')
+        rows:
+          - {match_id: PBE1_1, puuid: a, leveling_pattern: reroll_7, main_carry_character_id: X}
+          - {match_id: PBE1_1, puuid: b, leveling_pattern: reroll_7, main_carry_character_id: X}
+          - {match_id: PBE1_1, puuid: c, leveling_pattern: reroll_7, main_carry_character_id: Y}
+      - input: ref('board_families')
+        rows:
+          - {match_id: PBE1_1, puuid: a, family: T + X}
+          - {match_id: PBE1_1, puuid: b, family: T + X}
+          - {match_id: PBE1_1, puuid: c, family: T + Y}
+      - input: ref('comp_board_inputs')
+        rows:
+          - {match_id: PBE1_1, puuid: b}
+    expect:
+      rows:
+        # b is paired with a and c even though neither is in the subset
+        - {in_subset: true, group_level: leveling_pattern, group_key: reroll_7, num_pairs: 2, num_pairs_ahead: 1, placed_better_rate: 0.5, placed_better_rate_when_ahead: 1.0}
+        - {in_subset: false, group_level: leveling_pattern, group_key: reroll_7, num_pairs: 4, num_pairs_ahead: 2, placed_better_rate: 0.5, placed_better_rate_when_ahead: 1.0}
+        - {in_subset: true, group_level: carry, group_key: X, num_pairs: 2, num_pairs_ahead: 1, placed_better_rate: 0.5, placed_better_rate_when_ahead: 1.0}
+        - {in_subset: false, group_level: carry, group_key: X, num_pairs: 2, num_pairs_ahead: 2, placed_better_rate: 1.0, placed_better_rate_when_ahead: 1.0}
+        - {in_subset: false, group_level: carry, group_key: Y, num_pairs: 2, num_pairs_ahead: 0, placed_better_rate: 0.0, placed_better_rate_when_ahead: null}
+        - {in_subset: true, group_level: family, group_key: T + X, num_pairs: 2, num_pairs_ahead: 1, placed_better_rate: 0.5, placed_better_rate_when_ahead: 1.0}
+        - {in_subset: false, group_level: family, group_key: T + X, num_pairs: 2, num_pairs_ahead: 2, placed_better_rate: 1.0, placed_better_rate_when_ahead: 1.0}
+        - {in_subset: false, group_level: family, group_key: T + Y, num_pairs: 2, num_pairs_ahead: 0, placed_better_rate: 0.0, placed_better_rate_when_ahead: null}

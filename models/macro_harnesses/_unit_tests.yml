@@ -178,3 +178,51 @@ unit_tests:
         - {in_subset: true, group_level: family, group_key: T + X, num_pairs: 2, num_pairs_ahead: 1, placed_better_rate: 0.5, placed_better_rate_when_ahead: 1.0}
         - {in_subset: false, group_level: family, group_key: T + X, num_pairs: 2, num_pairs_ahead: 2, placed_better_rate: 1.0, placed_better_rate_when_ahead: 1.0}
         - {in_subset: false, group_level: family, group_key: T + Y, num_pairs: 2, num_pairs_ahead: 0, placed_better_rate: 0.0, placed_better_rate_when_ahead: null}
+
+  - name: placement_regression_sums_subset_demeaned_separately
+    model: harness_placement_regression_sums_subset
+    given:
+      - input: ref('board_resource_z_scores')
+        rows:
+          - {match_id: M1, puuid: a, tft_set_number: 19, channel: live, patch: "19.1b", baseline_round: 30, afk_suspected: false, resource: board_gold_mean, value: 300.0}
+          - {match_id: M1, puuid: b, tft_set_number: 19, channel: live, patch: "19.1b", baseline_round: 30, afk_suspected: false, resource: board_gold_mean, value: 200.0}
+          - {match_id: M2, puuid: c, tft_set_number: 19, channel: live, patch: "19.1b", baseline_round: 30, afk_suspected: false, resource: board_gold_mean, value: 150.0}
+          - {match_id: M2, puuid: d, tft_set_number: 19, channel: live, patch: "19.1b", baseline_round: 30, afk_suspected: false, resource: board_gold_mean, value: 100.0}
+          # in the subset, but alone in its round cell there
+          - {match_id: M2, puuid: e, tft_set_number: 19, channel: live, patch: "19.1b", baseline_round: 25, afk_suspected: false, resource: board_gold_mean, value: 50.0}
+      - input: ref('board_cores')
+        rows:
+          - {match_id: M1, puuid: a, leveling_pattern: fast_8}
+          - {match_id: M1, puuid: b, leveling_pattern: fast_8}
+          - {match_id: M2, puuid: c, leveling_pattern: fast_8}
+          - {match_id: M2, puuid: d, leveling_pattern: fast_8}
+          - {match_id: M2, puuid: e, leveling_pattern: fast_8}
+      - input: ref('seed_annotated_boards')
+        rows:
+          - {match_id: M1, puuid: a, placement: 1}
+          - {match_id: M1, puuid: b, placement: 2}
+          - {match_id: M2, puuid: c, placement: 3}
+          - {match_id: M2, puuid: d, placement: 4}
+          - {match_id: M2, puuid: e, placement: 8}
+      - input: ref('board_item_categories')
+        rows:
+          - {match_id: M1, puuid: a, has_emblem_granter: false, craftables: 0, emblems_vs_lobby: 0.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
+          - {match_id: M1, puuid: b, has_emblem_granter: false, craftables: 0, emblems_vs_lobby: 0.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
+          - {match_id: M2, puuid: c, has_emblem_granter: false, craftables: 0, emblems_vs_lobby: 0.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
+          - {match_id: M2, puuid: d, has_emblem_granter: false, craftables: 0, emblems_vs_lobby: 0.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
+          - {match_id: M2, puuid: e, has_emblem_granter: false, craftables: 0, emblems_vs_lobby: 0.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
+      - input: ref('comp_board_inputs')
+        rows:
+          - {match_id: M1, puuid: a}
+          - {match_id: M1, puuid: b}
+          - {match_id: M2, puuid: e}
+    expect:
+      rows:
+        # subset: a and b demean to +50/-50 gold and -0.5/+0.5 placement among themselves
+        - {in_subset: true, term: board_gold, other_term: board_gold, num_boards: 2, num_rounds: 1, total: 5000.0}
+        - {in_subset: true, term: board_gold, other_term: placement, num_boards: 2, num_rounds: 1, total: -50.0}
+        - {in_subset: true, term: placement, other_term: placement, num_boards: 2, num_rounds: 1, total: 0.5}
+        # the rest: c and d, +25/-25 gold in the same round
+        - {in_subset: false, term: board_gold, other_term: board_gold, num_boards: 2, num_rounds: 1, total: 1250.0}
+        - {in_subset: false, term: board_gold, other_term: placement, num_boards: 2, num_rounds: 1, total: -25.0}
+        - {in_subset: false, term: placement, other_term: placement, num_boards: 2, num_rounds: 1, total: 0.5}

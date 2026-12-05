@@ -111,6 +111,20 @@ models:
           arguments:
             combination_of_columns: [match_id, puuid]
 
+  - name: board_item_categories
+    description: >
+      Each board's completed items by category: craftables, emblems
+      (craftable or not), radiants, artifacts, tactician items and support
+      items. Craftable emblems and Tactician's items count only in their own
+      category. The one-time categories also have *_vs_lobby columns, the
+      board's count minus its lobby's average. has_emblem_granter marks
+      boards fielding a unit in var('emblem_granter_character_ids')
+      (Smeech in Set 19).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [match_id, puuid]
+
   - name: comp_cores
     description: >
       The core sets each family (board_families) plays, per set, channel,
@@ -503,6 +517,36 @@ unit_tests:
         - {puuid: g, target_star_set: K + L + X + Z, family: K + S + Z}
         - {puuid: h, target_star_set: N, family: N}
         - {puuid: i, target_star_set: K + L + Z, family: K + L + Z}
+
+  - name: board_item_categories_counts_and_lobby
+    model: board_item_categories
+    given:
+      - input: ref('seed_annotated_boards')
+        rows:
+          - {match_id: M1, puuid: a, tft_set_number: 19}
+          - {match_id: M1, puuid: b, tft_set_number: 19}
+          - {match_id: M2, puuid: c, tft_set_number: 19}
+      - input: ref('seed_annotated_unit_items')
+        rows:
+          - {match_id: M1, puuid: a, num_craftables: 1}
+          - {match_id: M1, puuid: a, num_craftables: 1}
+          # craftable emblem: an emblem, not a craftable
+          - {match_id: M1, puuid: a, num_craftables: 1, num_emblems: 1}
+          - {match_id: M1, puuid: a, num_radiants: 1}
+          # Tactician's Crown: a tactician item, not a craftable
+          - {match_id: M1, puuid: b, num_craftables: 1, num_tac_items: 1}
+          - {match_id: M1, puuid: b, num_components: 1}
+          - {match_id: M1, puuid: b, num_supports: 1}
+          - {match_id: M2, puuid: c, num_artifacts: 1}
+      - input: ref('seed_annotated_units')
+        rows:
+          - {match_id: M1, puuid: b, character_id: DA_SMEECH19}
+          - {match_id: M1, puuid: a, character_id: DA_JINX19}
+    expect:
+      rows:
+        - {puuid: a, craftables: 2, emblems: 1, radiants: 1, artifacts: 0, tactician_items: 0, support_items: 0, has_emblem_granter: false, emblems_vs_lobby: 0.5, radiants_vs_lobby: 0.5, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: -0.5, support_items_vs_lobby: -0.5}
+        - {puuid: b, craftables: 0, emblems: 0, radiants: 0, artifacts: 0, tactician_items: 1, support_items: 1, has_emblem_granter: true, emblems_vs_lobby: -0.5, radiants_vs_lobby: -0.5, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.5, support_items_vs_lobby: 0.5}
+        - {puuid: c, craftables: 0, emblems: 0, radiants: 0, artifacts: 1, tactician_items: 0, support_items: 0, has_emblem_granter: false, emblems_vs_lobby: 0.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
 
   - name: comp_cores_standard_and_variants
     model: comp_cores

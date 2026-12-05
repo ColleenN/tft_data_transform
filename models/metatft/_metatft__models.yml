@@ -168,17 +168,12 @@ unit_tests:
     model: metatft_comp_units
     given:
       - input: ref('metatft_latest_details')
-        format: sql
-        rows: |
-          SELECT 'live' AS channel, 1 AS clustering_id, 3 AS stage, '0' AS cluster,
-            PARSE_JSON('{
-              "DA_Annie19": {
-                "1-star": {"matchup_count": 930}, "2-star": {"matchup_count": 6569},
-                "items": [{"item": "DA_WarmogsArmor", "matchup_count": 639}],
-                "loc": [{"loc": "D1", "matchup_count": 934}, {"loc": "A4", "matchup_count": 2645}]
-              },
-              "DA_Jhin19": {"1-star": {"matchup_count": 5}}
-            }') AS units
+        rows:
+          - channel: live
+            clustering_id: 1
+            stage: 3
+            cluster: "0"
+            units: {"DA_Annie19": {"1-star": {"matchup_count": 930}, "2-star": {"matchup_count": 6569}, "items": [{"item": "DA_WarmogsArmor", "matchup_count": 639}], "loc": [{"loc": "D1", "matchup_count": 934}, {"loc": "A4", "matchup_count": 2645}]}, "DA_Jhin19": {"1-star": {"matchup_count": 5}}}
     expect:
       rows:
         - {character_id: DA_ANNIE19, star_level: 1, matchup_count: 930}
@@ -189,13 +184,12 @@ unit_tests:
     model: metatft_comp_unit_items
     given:
       - input: ref('metatft_latest_details')
-        format: sql
-        rows: |
-          SELECT 'live' AS channel, 1 AS clustering_id, 3 AS stage, '0' AS cluster,
-            PARSE_JSON('{
-              "DA_Annie19": {"2-star": {"matchup_count": 6569}, "items": [{"item": "DA_WarmogsArmor", "matchup_count": 639}]},
-              "DA_Jhin19": {"1-star": {"matchup_count": 5}}
-            }') AS units
+        rows:
+          - channel: live
+            clustering_id: 1
+            stage: 3
+            cluster: "0"
+            units: {"DA_Annie19": {"2-star": {"matchup_count": 6569}, "items": [{"item": "DA_WarmogsArmor", "matchup_count": 639}]}, "DA_Jhin19": {"1-star": {"matchup_count": 5}}}
     expect:
       rows:
         - {character_id: DA_ANNIE19, item_api_name: DA_WARMOGSARMOR, matchup_count: 639}
@@ -204,10 +198,12 @@ unit_tests:
     model: metatft_comp_unit_positions
     given:
       - input: ref('metatft_latest_details')
-        format: sql
-        rows: |
-          SELECT 'live' AS channel, 1 AS clustering_id, 3 AS stage, '0' AS cluster,
-            PARSE_JSON('{"DA_Annie19": {"loc": [{"loc": "D1", "matchup_count": 934}, {"loc": "A4", "matchup_count": 2645}]}}') AS units
+        rows:
+          - channel: live
+            clustering_id: 1
+            stage: 3
+            cluster: "0"
+            units: {"DA_Annie19": {"loc": [{"loc": "D1", "matchup_count": 934}, {"loc": "A4", "matchup_count": 2645}]}}
     expect:
       rows:
         - {character_id: DA_ANNIE19, board_position: D1, matchup_count: 934}

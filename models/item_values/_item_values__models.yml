@@ -153,7 +153,7 @@ unit_tests:
           - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, category: radiant, family: F, item_api_name: null, partial_placement: -1.0, coefficient_board_gold: -0.25}
           - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, category: radiant, family: F, item_api_name: R1, partial_placement: -1.0, coefficient_board_gold: -0.25}
           - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, category: radiant, family: F, item_api_name: R1, partial_placement: -1.0, coefficient_board_gold: -0.25}
-          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, category: radiant, family: F, item_api_name: R2, partial_placement: 0.0, coefficient_board_gold: -0.25}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, category: radiant, family: F, item_api_name: R2, partial_placement: 0.5, coefficient_board_gold: -0.25}
       - input: ref('item_pools')
         rows:
           - {tft_set_number: 19, channel: live, patch: "19.1b", category: radiant, item_api_name: R1}
@@ -162,8 +162,8 @@ unit_tests:
     expect:
       rows:
         - {family: F, item_api_name: R1, item_boards: 2, raw_effect: -1.0, prior_from_average: false, prior_effect: -1.0, family_weight: 0.0, effect: -1.0, gold_equivalent: 4.0}
-        - {family: F, item_api_name: R2, item_boards: 1, raw_effect: 0.0, prior_from_average: false, prior_effect: 0.0, family_weight: 0.0, effect: 0.0, gold_equivalent: 0.0}
-        - {family: F, item_api_name: R3, item_boards: 0, raw_effect: null, prior_from_average: true, prior_effect: -0.5, family_weight: 0.0, effect: -0.5, gold_equivalent: 2.0}
+        - {family: F, item_api_name: R2, item_boards: 1, raw_effect: 0.5, prior_from_average: false, prior_effect: 0.5, family_weight: 0.0, effect: 0.5, gold_equivalent: -2.0}
+        - {family: F, item_api_name: R3, item_boards: 0, raw_effect: null, prior_from_average: true, prior_effect: -0.25, family_weight: 0.0, effect: -0.25, gold_equivalent: 1.0}
 
   - name: comp_random_item_values_weighs_pool_equally
     model: comp_random_item_values

@@ -4,7 +4,9 @@
     cells, each other term is removed at its placement_regression
     coefficient. The category's own term is count minus lobby average; only
     the lobby-average part is removed, so what remains reflects the board
-    getting the item, not its lobby getting one too. -#}
+    getting the item, not its lobby getting one too. Categories with a
+    lobby_gift_after round (see item_value_categories) also leave out lobbies
+    where everyone still alive after it holds one of the category. -#}
 {% set categories = item_value_categories() %}
 {% set terms = placement_regression_terms() %}
 {% set counts = categories.values() | map(attribute='count') | list %}
@@ -13,6 +15,20 @@ WITH demeaned AS (
     {{ placement_regression_demeaned_query(extra_terms=counts) }}
 ),
 
+{% for category, columns in categories.items() if columns.lobby_gift_after is defined %}
+{{ category }}_gift_lobbies AS (
+    SELECT boards.match_id
+    FROM            {{ ref('seed_annotated_boards') }} AS boards
+        INNER JOIN  {{ ref('board_item_categories') }} AS items USING (match_id, puuid)
+        INNER JOIN  {{ ref('seed_round_schedule') }} AS schedule
+            ON schedule.set_num = boards.tft_set_number
+            AND schedule.round_label = '{{ columns.lobby_gift_after }}'
+    WHERE boards.last_round > schedule.round_num
+    GROUP BY boards.match_id
+    HAVING LOGICAL_AND(items.{{ columns.count }} >= 1)
+),
+
+{% endfor %}
 coefficients AS (
     SELECT
         tft_set_number, channel, patch, leveling_pattern, has_emblem_granter,
@@ -59,6 +75,9 @@ FROM            boards
 WHERE boards.{{ columns.count }}_held IN (0, 1)
     {%- if category == 'emblem' %}
     AND NOT boards.has_emblem_granter
+    {%- endif %}
+    {%- if columns.lobby_gift_after is defined %}
+    AND boards.match_id NOT IN (SELECT match_id FROM {{ category }}_gift_lobbies)
     {%- endif %}
 {{ 'UNION ALL' if not loop.last }}
 {% endfor %}

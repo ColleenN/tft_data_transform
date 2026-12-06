@@ -33,7 +33,9 @@ models:
       category is left in, so comparing holders of an item with boards
       holding none measures what receiving that item did. item_api_name is
       the item held, null for none. Emblem rows leave out emblem-granter
-      boards. Boards in groups too small for placement_regression aren't
+      boards. Radiant rows leave out lobbies where every player eliminated
+      after var('radiant_lobby_gift_after') (3-5) holds a radiant, since the
+      lobby was handed them. Boards in groups too small for placement_regression aren't
       here.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
@@ -124,6 +126,8 @@ unit_tests:
       - input: ref('board_category_items')
         rows:
           - {match_id: M1, puuid: a, category: artifact, item_api_name: ARTIFACT_A}
+      - input: ref('seed_round_schedule')
+        rows: []
     expect:
       # demeaned: placement -1/+1, gold +100/-100, artifacts +0.5/-0.5 and
       # artifacts_vs_lobby +0.25/-0.25, so the lobby average part is
@@ -177,3 +181,69 @@ unit_tests:
       rows:
         # random: (-1 + 0 + 0.25) / 3 = -0.25; held mix: (6 * -1 + 2 * 0) / 8 = -0.75
         - {family: F, none_boards: 10, holder_boards: 8, pool_items: 3, items_held: 2, random_effect: -0.25, random_gold_equivalent: 1.0, held_mix_effect: -0.75, choice_effect: -0.5, prior_share: 1.0}
+
+  - name: board_item_partials_drops_radiant_gift_lobbies
+    model: board_item_partials
+    overrides:
+      vars:
+        regression_min_cell_boards: 1
+    given:
+      # M1: everyone alive after 3-5 (a, b) holds a radiant, so its radiant
+      # rows go; e died before 3-5 without one and doesn't count. M2: d has none.
+      - input: ref('board_resource_z_scores')
+        rows:
+          - {match_id: M1, puuid: a, tft_set_number: 19, channel: live, patch: "19.1b", baseline_round: 30, afk_suspected: false, resource: board_gold_mean, value: 100.0}
+          - {match_id: M1, puuid: b, tft_set_number: 19, channel: live, patch: "19.1b", baseline_round: 30, afk_suspected: false, resource: board_gold_mean, value: 100.0}
+          - {match_id: M2, puuid: c, tft_set_number: 19, channel: live, patch: "19.1b", baseline_round: 30, afk_suspected: false, resource: board_gold_mean, value: 100.0}
+          - {match_id: M2, puuid: d, tft_set_number: 19, channel: live, patch: "19.1b", baseline_round: 30, afk_suspected: false, resource: board_gold_mean, value: 100.0}
+      - input: ref('board_cores')
+        rows:
+          - {match_id: M1, puuid: a, leveling_pattern: fast_8}
+          - {match_id: M1, puuid: b, leveling_pattern: fast_8}
+          - {match_id: M2, puuid: c, leveling_pattern: fast_8}
+          - {match_id: M2, puuid: d, leveling_pattern: fast_8}
+      - input: ref('seed_annotated_boards')
+        rows:
+          - {match_id: M1, puuid: a, tft_set_number: 19, placement: 1, last_round: 30}
+          - {match_id: M1, puuid: b, tft_set_number: 19, placement: 2, last_round: 30}
+          - {match_id: M1, puuid: e, tft_set_number: 19, placement: 8, last_round: 10}
+          - {match_id: M2, puuid: c, tft_set_number: 19, placement: 1, last_round: 30}
+          - {match_id: M2, puuid: d, tft_set_number: 19, placement: 2, last_round: 30}
+      - input: ref('board_item_categories')
+        rows:
+          - {match_id: M1, puuid: a, has_emblem_granter: false, craftables: 0, emblems: 0, radiants: 1, artifacts: 0, emblems_vs_lobby: 0.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
+          - {match_id: M1, puuid: b, has_emblem_granter: false, craftables: 0, emblems: 0, radiants: 1, artifacts: 0, emblems_vs_lobby: 0.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
+          - {match_id: M1, puuid: e, has_emblem_granter: false, craftables: 0, emblems: 0, radiants: 0, artifacts: 0, emblems_vs_lobby: 0.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
+          - {match_id: M2, puuid: c, has_emblem_granter: false, craftables: 0, emblems: 0, radiants: 1, artifacts: 0, emblems_vs_lobby: 0.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
+          - {match_id: M2, puuid: d, has_emblem_granter: false, craftables: 0, emblems: 0, radiants: 0, artifacts: 0, emblems_vs_lobby: 0.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
+      - input: ref('placement_regression')
+        rows:
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, has_emblem_granter: false, term: board_gold, coefficient: 0.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, has_emblem_granter: false, term: craftables, coefficient: 0.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, has_emblem_granter: false, term: emblems_vs_lobby, coefficient: 0.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, has_emblem_granter: false, term: radiants_vs_lobby, coefficient: 0.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, has_emblem_granter: false, term: artifacts_vs_lobby, coefficient: 0.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, has_emblem_granter: false, term: tactician_items_vs_lobby, coefficient: 0.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, has_emblem_granter: false, term: support_items_vs_lobby, coefficient: 0.0}
+      - input: ref('board_families')
+        rows: []
+      - input: ref('board_category_items')
+        rows:
+          - {match_id: M1, puuid: a, category: radiant, item_api_name: RADIANT_A}
+          - {match_id: M1, puuid: b, category: radiant, item_api_name: RADIANT_B}
+          - {match_id: M2, puuid: c, category: radiant, item_api_name: RADIANT_A}
+      - input: ref('seed_round_schedule')
+        rows:
+          - {set_num: 19, round_num: 16, round_label: 3-5}
+    expect:
+      rows:
+        - {match_id: M1, puuid: a, category: artifact}
+        - {match_id: M1, puuid: b, category: artifact}
+        - {match_id: M2, puuid: c, category: artifact}
+        - {match_id: M2, puuid: d, category: artifact}
+        - {match_id: M1, puuid: a, category: emblem}
+        - {match_id: M1, puuid: b, category: emblem}
+        - {match_id: M2, puuid: c, category: emblem}
+        - {match_id: M2, puuid: d, category: emblem}
+        - {match_id: M2, puuid: c, category: radiant}
+        - {match_id: M2, puuid: d, category: radiant}

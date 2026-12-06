@@ -40,6 +40,35 @@ models:
           arguments:
             combination_of_columns: [match_id, puuid, category]
 
+  - name: comp_item_values
+    description: >
+      One row per family (within its leveling pattern), category and item
+      in the patch's pool: what receiving that item is worth to the family,
+      against the family's boards holding none of the category, from
+      board_item_partials. effect is in placements (negative is better),
+      gold_equivalent in board gold (positive is better). raw_effect is the
+      family's own estimate (null if it never held the item), prior_effect
+      the pattern's (prior_from_average when the pattern never held it
+      either), and family_weight how far effect trusts raw_effect over the
+      prior. Families with fewer than var('item_value_min_none_boards') (30)
+      boards holding none of the category are left out.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [tft_set_number, channel, patch, leveling_pattern, category, family, item_api_name]
+
+  - name: comp_random_item_values
+    description: >
+      What a completely random artifact, emblem or radiant is worth to each
+      family: the expected change in placement (random_effect, negative is
+      better) and in board gold (random_gold_equivalent) from receiving an
+      item drawn uniformly from the patch's pool. held_mix_effect weights the
+      same item values by how often the family holds each one, and
+      choice_effect is the difference: roughly what choosing the item is
+      worth over taking whatever comes. prior_share is how much of the
+      random value comes from the pattern rather than the family's own boards;
+      items_held of pool_items says how many pool items the family has held.
+
 unit_tests:
   - name: board_category_items_only_single_holders
     model: board_category_items
@@ -108,3 +137,43 @@ unit_tests:
         - {match_id: M2, puuid: b, category: emblem, item_api_name: null, family: F, partial_placement: -0.125}
         - {match_id: M1, puuid: a, category: radiant, item_api_name: null, family: F, partial_placement: 0.125}
         - {match_id: M2, puuid: b, category: radiant, item_api_name: null, family: F, partial_placement: -0.125}
+
+  - name: comp_item_values_falls_back_to_pattern
+    model: comp_item_values
+    overrides:
+      vars:
+        item_value_min_none_boards: 1
+    given:
+      # one family, so it matches its pattern exactly and tau_squared is 0:
+      # every item takes the pattern's value, and R3 (never held) the
+      # pattern's average item
+      - input: ref('board_item_partials')
+        rows:
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, category: radiant, family: F, item_api_name: null, partial_placement: 1.0, coefficient_board_gold: -0.25}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, category: radiant, family: F, item_api_name: null, partial_placement: -1.0, coefficient_board_gold: -0.25}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, category: radiant, family: F, item_api_name: R1, partial_placement: -1.0, coefficient_board_gold: -0.25}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, category: radiant, family: F, item_api_name: R1, partial_placement: -1.0, coefficient_board_gold: -0.25}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, category: radiant, family: F, item_api_name: R2, partial_placement: 0.0, coefficient_board_gold: -0.25}
+      - input: ref('item_pools')
+        rows:
+          - {tft_set_number: 19, channel: live, patch: "19.1b", category: radiant, item_api_name: R1}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", category: radiant, item_api_name: R2}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", category: radiant, item_api_name: R3}
+    expect:
+      rows:
+        - {family: F, item_api_name: R1, item_boards: 2, raw_effect: -1.0, prior_from_average: false, prior_effect: -1.0, family_weight: 0.0, effect: -1.0, gold_equivalent: 4.0}
+        - {family: F, item_api_name: R2, item_boards: 1, raw_effect: 0.0, prior_from_average: false, prior_effect: 0.0, family_weight: 0.0, effect: 0.0, gold_equivalent: 0.0}
+        - {family: F, item_api_name: R3, item_boards: 0, raw_effect: null, prior_from_average: true, prior_effect: -0.5, family_weight: 0.0, effect: -0.5, gold_equivalent: 2.0}
+
+  - name: comp_random_item_values_weighs_pool_equally
+    model: comp_random_item_values
+    given:
+      - input: ref('comp_item_values')
+        rows:
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, category: radiant, family: F, none_boards: 10, item_api_name: R1, item_boards: 6, effect: -1.0, effect_variance: 0.0, family_weight: 0.0, none_sampling_variance: 0.0, coefficient_board_gold: -0.25}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, category: radiant, family: F, none_boards: 10, item_api_name: R2, item_boards: 2, effect: 0.0, effect_variance: 0.0, family_weight: 0.0, none_sampling_variance: 0.0, coefficient_board_gold: -0.25}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, category: radiant, family: F, none_boards: 10, item_api_name: R3, item_boards: 0, effect: 0.25, effect_variance: 0.0, family_weight: 0.0, none_sampling_variance: 0.0, coefficient_board_gold: -0.25}
+    expect:
+      rows:
+        # random: (-1 + 0 + 0.25) / 3 = -0.25; held mix: (6 * -1 + 2 * 0) / 8 = -0.75
+        - {family: F, none_boards: 10, holder_boards: 8, pool_items: 3, items_held: 2, random_effect: -0.25, random_gold_equivalent: 1.0, held_mix_effect: -0.75, choice_effect: -0.5, prior_share: 1.0}

@@ -1,0 +1,39 @@
+version: 2
+
+models:
+  - name: item_pools
+    description: >
+      Every artifact, emblem and radiant in the reference captures a patch's
+      matches were annotated with, one row per patch, category and item. A
+      random item of a category is drawn uniformly from this pool.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [tft_set_number, channel, patch, category, item_api_name]
+
+  - name: board_category_items
+    description: >
+      For each board holding exactly one artifact, emblem or radiant, which
+      item it is (one row per board and category). Boards with none or with
+      two or more of a category have no row for it; board_item_categories
+      has the counts.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [match_id, puuid, category]
+
+unit_tests:
+  - name: board_category_items_only_single_holders
+    model: board_category_items
+    given:
+      - input: ref('seed_annotated_unit_items')
+        rows:
+          - {match_id: M1, puuid: a, item_api_name: RADIANT_A, num_radiants: 1, num_artifacts: 0, num_emblems: 0}
+          - {match_id: M1, puuid: a, item_api_name: ARTIFACT_A, num_radiants: 0, num_artifacts: 1, num_emblems: 0}
+          - {match_id: M1, puuid: a, item_api_name: ARTIFACT_B, num_radiants: 0, num_artifacts: 1, num_emblems: 0}
+          - {match_id: M1, puuid: a, item_api_name: SWORD_ITEM, num_radiants: 0, num_artifacts: 0, num_emblems: 0}
+          - {match_id: M1, puuid: b, item_api_name: EMBLEM_A, num_radiants: 0, num_artifacts: 0, num_emblems: 1}
+    expect:
+      rows:
+        - {match_id: M1, puuid: a, category: radiant, item_api_name: RADIANT_A}
+        - {match_id: M1, puuid: b, category: emblem, item_api_name: EMBLEM_A}

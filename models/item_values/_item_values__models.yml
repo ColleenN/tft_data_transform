@@ -22,6 +22,24 @@ models:
           arguments:
             combination_of_columns: [match_id, puuid, category]
 
+  - name: board_item_partials
+    description: >
+      One row per board and category (artifact, emblem, radiant) for boards
+      holding none or exactly one of it, with partial_placement: placement
+      demeaned within the regression's round cells, with gold, craftables
+      and the other categories taken out at the leveling pattern's
+      placement_regression coefficients, and the category's lobby average
+      taken out at its own coefficient. Only the board's own count of the
+      category is left in, so comparing holders of an item with boards
+      holding none measures what receiving that item did. item_api_name is
+      the item held, null for none. Emblem rows leave out emblem-granter
+      boards. Boards in groups too small for placement_regression aren't
+      here.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [match_id, puuid, category]
+
 unit_tests:
   - name: board_category_items_only_single_holders
     model: board_category_items
@@ -37,3 +55,56 @@ unit_tests:
       rows:
         - {match_id: M1, puuid: a, category: radiant, item_api_name: RADIANT_A}
         - {match_id: M1, puuid: b, category: emblem, item_api_name: EMBLEM_A}
+
+  - name: board_item_partials_lobby_part_removed
+    model: board_item_partials
+    overrides:
+      vars:
+        regression_min_cell_boards: 1
+    given:
+      - input: ref('board_resource_z_scores')
+        rows:
+          - {match_id: M1, puuid: a, tft_set_number: 19, channel: live, patch: "19.1b", baseline_round: 30, afk_suspected: false, resource: board_gold_mean, value: 300.0}
+          - {match_id: M2, puuid: b, tft_set_number: 19, channel: live, patch: "19.1b", baseline_round: 30, afk_suspected: false, resource: board_gold_mean, value: 100.0}
+      - input: ref('board_cores')
+        rows:
+          - {match_id: M1, puuid: a, leveling_pattern: fast_8}
+          - {match_id: M2, puuid: b, leveling_pattern: fast_8}
+      - input: ref('seed_annotated_boards')
+        rows:
+          - {match_id: M1, puuid: a, placement: 1}
+          - {match_id: M2, puuid: b, placement: 3}
+      # a holds the only artifact on board and its lobby averages 0.5; b's lobby has none
+      - input: ref('board_item_categories')
+        rows:
+          - {match_id: M1, puuid: a, has_emblem_granter: false, craftables: 0, emblems: 0, radiants: 0, artifacts: 1, emblems_vs_lobby: 0.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.5, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
+          - {match_id: M2, puuid: b, has_emblem_granter: false, craftables: 0, emblems: 0, radiants: 0, artifacts: 0, emblems_vs_lobby: 0.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
+      - input: ref('placement_regression')
+        rows:
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, has_emblem_granter: false, term: board_gold, coefficient: -0.01}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, has_emblem_granter: false, term: craftables, coefficient: 0.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, has_emblem_granter: false, term: emblems_vs_lobby, coefficient: 0.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, has_emblem_granter: false, term: radiants_vs_lobby, coefficient: 0.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, has_emblem_granter: false, term: artifacts_vs_lobby, coefficient: -0.5}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, has_emblem_granter: false, term: tactician_items_vs_lobby, coefficient: 0.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, has_emblem_granter: false, term: support_items_vs_lobby, coefficient: 0.0}
+      - input: ref('board_families')
+        rows:
+          - {match_id: M1, puuid: a, family: F}
+          - {match_id: M2, puuid: b, family: F}
+      - input: ref('board_category_items')
+        rows:
+          - {match_id: M1, puuid: a, category: artifact, item_api_name: ARTIFACT_A}
+    expect:
+      # demeaned: placement -1/+1, gold +100/-100, artifacts +0.5/-0.5 and
+      # artifacts_vs_lobby +0.25/-0.25, so the lobby average part is
+      # +0.25/-0.25. Gold comes out exactly against placement; for artifacts
+      # only the lobby part (-0.5 * 0.25) is removed, for the other
+      # categories the whole artifact term (-0.5 * 0.25) is.
+      rows:
+        - {match_id: M1, puuid: a, category: artifact, item_api_name: ARTIFACT_A, family: F, partial_placement: -0.125}
+        - {match_id: M2, puuid: b, category: artifact, item_api_name: null, family: F, partial_placement: 0.125}
+        - {match_id: M1, puuid: a, category: emblem, item_api_name: null, family: F, partial_placement: 0.125}
+        - {match_id: M2, puuid: b, category: emblem, item_api_name: null, family: F, partial_placement: -0.125}
+        - {match_id: M1, puuid: a, category: radiant, item_api_name: null, family: F, partial_placement: 0.125}
+        - {match_id: M2, puuid: b, category: radiant, item_api_name: null, family: F, partial_placement: -0.125}

@@ -24,6 +24,12 @@
 -- tank is the board's best other tank costing under var('tank_cap_min_cost')
 -- (highest star, then cost), even though it holds none, so the board stays in
 -- its core's family.
+-- A unit costing var('always_cap_min_cost') or more (Set 19's 7-costs, which
+-- only show up once a board reaches level 10) is always a cap or tank cap,
+-- whatever it holds, and never sets the core's cost or the pattern: it sits on
+-- top of whatever board got that far. A board at that level has room for more
+-- than one cap, so it fills the cap slot only when the board has no cheaper
+-- cap, and cap_character_ids lists every cap and tank cap.
 -- A 3-star unit costing var('three_star_cap_min_cost') or more with that many
 -- items is a cap too, usually on fast 8 and 9 boards, where it's most often
 -- the core's own main carry or tank. It stays in the core and also fills the
@@ -60,6 +66,7 @@
 -- var('two_star_target_max_cost'), 1 above that.
 
 {% set core_min_full_items = var('core_min_full_items', 2) %}
+{% set always_cap_min_cost = var('always_cap_min_cost', 7) %}
 
 WITH unit_items AS (
     SELECT
@@ -104,7 +111,7 @@ itemized_core_costs AS (
         MIN(cost) AS core_cost,
         MIN(IF(cost <= {{ var('reroll_max_cost', 3) }} AND tier >= 3, cost, NULL)) AS reroll_cost
     FROM itemized_units
-    WHERE side = 'carry' AND full_items >= {{ core_min_full_items }}
+    WHERE side = 'carry' AND full_items >= {{ core_min_full_items }} AND cost < {{ always_cap_min_cost }}
     GROUP BY match_id, puuid
 ),
 
@@ -134,6 +141,7 @@ target_star_costs AS (
     SELECT match_id, puuid, MIN(cost) AS target_star_cost
     FROM itemized_units
     WHERE cost > {{ var('reroll_max_cost', 3) }}
+        AND cost < {{ always_cap_min_cost }}
         AND tier >= IF(cost <= {{ var('two_star_target_max_cost', 5) }}, 2, 1)
     GROUP BY match_id, puuid
 ),
@@ -142,6 +150,8 @@ slotted_units AS (
     SELECT
         itemized_units.*,
         CASE
+            WHEN itemized_units.cost >= {{ always_cap_min_cost }}
+            THEN IF(itemized_units.side = 'tank', 'tank_cap', 'cap')
             WHEN itemized_units.side = 'carry'
                 AND itemized_units.full_items >= {{ core_min_full_items }}
                 AND itemized_units.cost > core_costs.core_cost
@@ -239,12 +249,19 @@ cap_slots AS (
         END AS cap_slot,
         ARRAY_AGG(
             STRUCT(character_id, cost, tier, full_items)
-            ORDER BY three_star_cap DESC, full_items DESC, tier DESC, cost DESC, character_id
+            ORDER BY three_star_cap DESC, cost >= {{ always_cap_min_cost }}, full_items DESC, tier DESC, cost DESC, character_id
             LIMIT 1
         ) AS top_units
     FROM slotted_units
     WHERE slot IN ('cap', 'tank_cap') OR three_star_cap
     GROUP BY match_id, puuid, cap_slot
+),
+
+all_caps AS (
+    SELECT match_id, puuid, ARRAY_AGG(DISTINCT character_id ORDER BY character_id) AS cap_character_ids
+    FROM slotted_units
+    WHERE slot IN ('cap', 'tank_cap') OR three_star_cap
+    GROUP BY match_id, puuid
 ),
 
 caps AS (SELECT match_id, puuid, top_units FROM cap_slots WHERE cap_slot = 'cap'),
@@ -276,6 +293,8 @@ SELECT
     tank_cap_units.top_units[SAFE_OFFSET(0)].cost AS tank_cap_cost,
     tank_cap_units.top_units[SAFE_OFFSET(0)].tier AS tank_cap_tier,
     tank_cap_units.top_units[SAFE_OFFSET(0)].full_items AS tank_cap_full_items,
+    IFNULL(all_caps.cap_character_ids, []) AS cap_character_ids,
+    ARRAY_TO_STRING(IFNULL(all_caps.cap_character_ids, []), ' + ') AS cap_set,
     IFNULL(core_costs.reroll_support_character_ids, []) AS reroll_support_character_ids,
     {% for prefix in ['itemized_', ''] %}
     CASE
@@ -289,6 +308,7 @@ FROM            {{ ref('seed_annotated_boards') }} AS boards
     LEFT JOIN   tanks AS tank_units USING (match_id, puuid)
     LEFT JOIN   caps AS cap_units USING (match_id, puuid)
     LEFT JOIN   tank_caps AS tank_cap_units USING (match_id, puuid)
+    LEFT JOIN   all_caps USING (match_id, puuid)
     LEFT JOIN   core_units USING (match_id, puuid)
     LEFT JOIN   core_costs USING (match_id, puuid)
     LEFT JOIN   target_star_costs USING (match_id, puuid)

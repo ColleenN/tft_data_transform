@@ -15,12 +15,15 @@ SELECT
     boards.players_eliminated,
     afk.afk_suspected,
     families.family,
+    attempts.attempted_family,
+    attempts.hit_family,
     cores.* EXCEPT (match_id, puuid, tft_set_number),
     items.* EXCEPT (match_id, puuid, tft_set_number)
 FROM            {{ ref('seed_annotated_boards') }} AS boards
     INNER JOIN  {{ ref('match_reference_snapshots') }} AS builds USING (match_id)
     LEFT JOIN   {{ ref('board_cores') }} AS cores USING (match_id, puuid)
     LEFT JOIN   {{ ref('board_families') }} AS families USING (match_id, puuid)
+    LEFT JOIN   {{ ref('board_family_attempts') }} AS attempts USING (match_id, puuid)
     LEFT JOIN   {{ ref('board_item_categories') }} AS items USING (match_id, puuid)
     LEFT JOIN   (
         SELECT match_id, puuid, afk_suspected

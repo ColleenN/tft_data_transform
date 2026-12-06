@@ -127,7 +127,9 @@ models:
       category. The one-time categories also have *_vs_lobby columns, the
       board's count minus its lobby's average. has_emblem_granter marks
       boards fielding a unit in var('emblem_granter_character_ids')
-      (Smeech in Set 19).
+      (Smeech in Set 19), and boards eliminated at or after a trait's late
+      emblem reward with enough of its units, per var('emblem_granter_traits')
+      (4+ Hyperpop from 6-3 in Set 19).
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -619,9 +621,21 @@ unit_tests:
     given:
       - input: ref('seed_annotated_boards')
         rows:
-          - {match_id: M1, puuid: a, tft_set_number: 19}
-          - {match_id: M1, puuid: b, tft_set_number: 19}
-          - {match_id: M2, puuid: c, tft_set_number: 19}
+          - {match_id: M1, puuid: a, tft_set_number: 19, last_round: 30}
+          - {match_id: M1, puuid: b, tft_set_number: 19, last_round: 30}
+          - {match_id: M2, puuid: c, tft_set_number: 19, last_round: 30}
+          - {match_id: M3, puuid: d, tft_set_number: 19, last_round: 35}
+          - {match_id: M3, puuid: e, tft_set_number: 19, last_round: 40}
+          - {match_id: M3, puuid: f, tft_set_number: 19, last_round: 34}
+      - input: ref('unpacked_traits')
+        rows:
+          # 4+ Hyperpop alive at 6-3 (round 35): an emblem granter
+          - {match_id: M3, puuid: d, name: DA_GLITTERBOMB19, num_units: 4}
+          # too few Hyperpop units
+          - {match_id: M3, puuid: e, name: DA_GLITTERBOMB19, num_units: 3}
+          # knocked out before the reward
+          - {match_id: M3, puuid: f, name: DA_GLITTERBOMB19, num_units: 5}
+          - {match_id: M1, puuid: a, name: DA_GLITTERBOMB19, num_units: 2}
       - input: ref('seed_annotated_unit_items')
         rows:
           - {match_id: M1, puuid: a, num_craftables: 1}
@@ -643,6 +657,9 @@ unit_tests:
         - {puuid: a, craftables: 2, emblems: 1, radiants: 1, artifacts: 0, tactician_items: 0, support_items: 0, has_emblem_granter: false, emblems_vs_lobby: 0.5, radiants_vs_lobby: 0.5, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: -0.5, support_items_vs_lobby: -0.5}
         - {puuid: b, craftables: 0, emblems: 0, radiants: 0, artifacts: 0, tactician_items: 1, support_items: 1, has_emblem_granter: true, emblems_vs_lobby: -0.5, radiants_vs_lobby: -0.5, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.5, support_items_vs_lobby: 0.5}
         - {puuid: c, craftables: 0, emblems: 0, radiants: 0, artifacts: 1, tactician_items: 0, support_items: 0, has_emblem_granter: false, emblems_vs_lobby: 0.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
+        - {puuid: d, craftables: 0, emblems: 0, radiants: 0, artifacts: 0, tactician_items: 0, support_items: 0, has_emblem_granter: true, emblems_vs_lobby: 0.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
+        - {puuid: e, craftables: 0, emblems: 0, radiants: 0, artifacts: 0, tactician_items: 0, support_items: 0, has_emblem_granter: false, emblems_vs_lobby: 0.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
+        - {puuid: f, craftables: 0, emblems: 0, radiants: 0, artifacts: 0, tactician_items: 0, support_items: 0, has_emblem_granter: false, emblems_vs_lobby: 0.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
 
   - name: placement_regression_sums_demean_by_round
     model: placement_regression_sums

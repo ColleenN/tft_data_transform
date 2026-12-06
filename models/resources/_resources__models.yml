@@ -51,7 +51,7 @@ models:
           arguments:
             combination_of_columns: [match_id, puuid, resource]
 
-  - name: board_cores
+  - name: board_core_slots
     description: >
       Each board's core and cap, counting full items only (everything but
       loose components; emblems count). Tanks are units with a tank role;
@@ -91,7 +91,10 @@ models:
       Once a board has such a reroll carry, a cheaper 3-star carry (not
       tank) counts too, whatever it holds, if it costs less than
       var('reroll_cap_min_cost_gap') (2) below it, so a 1-cost reroll keeps
-      reroll_5 when its 3-star 1-cost carry is unitemized.
+      reroll_5 when its 3-star 1-cost carry is unitemized. Those cheaper
+      carries holding too few items to be core are
+      reroll_support_character_ids, and itemized_leveling_pattern is the
+      pattern without them; board_cores decides which pattern stands.
       A main carry costing up to that which isn't at 3 stars gives way to
       the cheapest itemized unit at its target star level costing more (a
       2-star 4-cost tank behind a 2-star 3-cost carry is fast_8), and keeps
@@ -99,6 +102,22 @@ models:
       before var('leveling_pattern_from_stage') (4 by default), no_carry when
       no carry holds a full item, and unclassified when
       seed_leveling_patterns has no row for the cost.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [match_id, puuid]
+
+  - name: board_cores
+    description: >
+      board_core_slots with each board's final leveling pattern. A cheaper
+      3-star carry holding too few items to be core
+      (reroll_support_character_ids) may have been rerolled, or may be a cheap
+      unit the comp fields anyway that reached 3 stars while the board rolled
+      for its pricier carries. Its peers are the boards with the same set,
+      channel, patch and itemized_leveling_pattern whose target-star set
+      matches once that unit is left out. The board keeps the lower pattern
+      when the unit is at 3 stars on at least var('reroll_support_min_share')
+      (0.5) of them, and takes itemized_leveling_pattern otherwise.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -331,8 +350,8 @@ unit_tests:
         - {puuid: a, resource: num_pans, afk_suspected: false, baseline_round: 13, baseline_round_label: "3-2", z_score: null}
         - {puuid: b, resource: num_items, afk_suspected: true, baseline_round: 40, baseline_round_label: null, z_score: null}
 
-  - name: board_cores_split_core_and_cap
-    model: board_cores
+  - name: board_core_slots_split_core_and_cap
+    model: board_core_slots
     given:
       - input: ref('seed_annotated_unit_items')
         rows:
@@ -447,7 +466,8 @@ unit_tests:
           - {match_id: PBE1_1, puuid: r, character_id: L, tier: 2, unit_instance_index: 1, num_components: 0}
           - {match_id: PBE1_1, puuid: r, character_id: N, tier: 2, unit_instance_index: 1, num_components: 0}
           - {match_id: PBE1_1, puuid: r, character_id: N, tier: 2, unit_instance_index: 1, num_components: 0}
-          # s: unitemized 3-star 1-cost carry O on a board with 3-star reroll carry P, so it's a 1-cost reroll
+          # s: unitemized 3-star 1-cost carry O on a board with 3-star reroll carry P, so it's a 1-cost reroll;
+          # without O, P's cost gives the itemized pattern (h likewise)
           - {match_id: PBE1_1, puuid: s, character_id: P, tier: 3, unit_instance_index: 1, num_components: 0}
           - {match_id: PBE1_1, puuid: s, character_id: P, tier: 3, unit_instance_index: 1, num_components: 0}
           # t: no 3-star reroll carry holds items, so unitemized 3-star O doesn't make it a reroll
@@ -555,28 +575,128 @@ unit_tests:
           - {set_num: 19, carry_cost: 5, leveling_pattern: fast_9}
     expect:
       rows:
-        - {puuid: a, main_carry_character_id: X, secondary_carry_character_id: null, main_tank_character_id: T, core_set: T + X, cap_character_id: Y, cap_full_items: 2, tank_cap_character_id: null, leveling_pattern: reroll_7, target_star_set: "T + X"}
-        - {puuid: b, main_carry_character_id: Y, secondary_carry_character_id: null, main_tank_character_id: null, core_set: Y, cap_character_id: Z, cap_full_items: 2, tank_cap_character_id: null, leveling_pattern: fast_8, target_star_set: "Y"}
-        - {puuid: c, main_carry_character_id: W, secondary_carry_character_id: null, main_tank_character_id: null, core_set: "", cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: undetermined, target_star_set: ""}
-        - {puuid: d, main_carry_character_id: null, secondary_carry_character_id: null, main_tank_character_id: null, core_set: "", cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: no_carry, target_star_set: ""}
-        - {puuid: e, main_carry_character_id: V, secondary_carry_character_id: null, main_tank_character_id: null, core_set: "", cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: unclassified, target_star_set: "V"}
-        - {puuid: f, main_carry_character_id: R, secondary_carry_character_id: Q, main_tank_character_id: K, core_set: K + Q + R, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_5, target_star_set: "K + R"}
-        - {puuid: g, main_carry_character_id: P, secondary_carry_character_id: O, main_tank_character_id: null, core_set: O + P, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_5, target_star_set: "O + P"}
-        - {puuid: h, main_carry_character_id: P, secondary_carry_character_id: null, main_tank_character_id: null, core_set: P, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_5, target_star_set: "O + P"}
-        - {puuid: i, main_carry_character_id: P, secondary_carry_character_id: O, main_tank_character_id: null, core_set: O + P, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_6, target_star_set: "P"}
-        - {puuid: j, main_carry_character_id: AHRI, secondary_carry_character_id: null, main_tank_character_id: LEONA, core_set: AHRI + LEONA, cap_character_id: null, cap_full_items: null, tank_cap_character_id: MUNDO, leveling_pattern: fast_8, target_star_set: "AHRI + LEONA"}
-        - {puuid: k, main_carry_character_id: AHRI, secondary_carry_character_id: null, main_tank_character_id: LEONA, core_set: AHRI, cap_character_id: null, cap_full_items: null, tank_cap_character_id: MUNDO, leveling_pattern: fast_8, target_star_set: "AHRI"}
-        - {puuid: l, main_carry_character_id: H, secondary_carry_character_id: null, main_tank_character_id: null, core_set: H, cap_character_id: G, cap_full_items: 2, tank_cap_character_id: null, leveling_pattern: reroll_6, target_star_set: "H"}
-        - {puuid: n, main_carry_character_id: P, secondary_carry_character_id: O, main_tank_character_id: B, core_set: B + O + P, cap_character_id: E, cap_full_items: 3, tank_cap_character_id: D, leveling_pattern: reroll_5, target_star_set: "O + P"}
-        - {puuid: o, main_carry_character_id: E, secondary_carry_character_id: P, main_tank_character_id: null, core_set: E + P, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_6, target_star_set: "E + P"}
-        - {puuid: m, main_carry_character_id: G, secondary_carry_character_id: null, main_tank_character_id: H, core_set: G + H, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: fast_9, target_star_set: "G + H"}
-        - {puuid: p, main_carry_character_id: M, secondary_carry_character_id: null, main_tank_character_id: L, core_set: L + M, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: fast_8, target_star_set: "L"}
-        - {puuid: q, main_carry_character_id: M, secondary_carry_character_id: null, main_tank_character_id: L, core_set: L + M, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_7, target_star_set: ""}
-        - {puuid: r, main_carry_character_id: P, secondary_carry_character_id: null, main_tank_character_id: L, core_set: P, cap_character_id: null, cap_full_items: null, tank_cap_character_id: N, leveling_pattern: fast_8, target_star_set: "L"}
-        - {puuid: s, main_carry_character_id: P, secondary_carry_character_id: null, main_tank_character_id: null, core_set: P, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_5, target_star_set: "P"}
-        - {puuid: t, main_carry_character_id: Y, secondary_carry_character_id: null, main_tank_character_id: null, core_set: Y, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: fast_8, target_star_set: "Y"}
-        - {puuid: u, main_carry_character_id: P, secondary_carry_character_id: null, main_tank_character_id: null, core_set: P, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_6, target_star_set: "P"}
-        - {puuid: v, main_carry_character_id: X, secondary_carry_character_id: null, main_tank_character_id: null, core_set: X, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_7, target_star_set: "X"}
+        - {puuid: a, main_carry_character_id: X, secondary_carry_character_id: null, main_tank_character_id: T, core_set: T + X, cap_character_id: Y, cap_full_items: 2, tank_cap_character_id: null, leveling_pattern: reroll_7, itemized_leveling_pattern: reroll_7, target_star_set: "T + X"}
+        - {puuid: b, main_carry_character_id: Y, secondary_carry_character_id: null, main_tank_character_id: null, core_set: Y, cap_character_id: Z, cap_full_items: 2, tank_cap_character_id: null, leveling_pattern: fast_8, itemized_leveling_pattern: fast_8, target_star_set: "Y"}
+        - {puuid: c, main_carry_character_id: W, secondary_carry_character_id: null, main_tank_character_id: null, core_set: "", cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: undetermined, itemized_leveling_pattern: undetermined, target_star_set: ""}
+        - {puuid: d, main_carry_character_id: null, secondary_carry_character_id: null, main_tank_character_id: null, core_set: "", cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: no_carry, itemized_leveling_pattern: no_carry, target_star_set: ""}
+        - {puuid: e, main_carry_character_id: V, secondary_carry_character_id: null, main_tank_character_id: null, core_set: "", cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: unclassified, itemized_leveling_pattern: unclassified, target_star_set: "V"}
+        - {puuid: f, main_carry_character_id: R, secondary_carry_character_id: Q, main_tank_character_id: K, core_set: K + Q + R, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_5, itemized_leveling_pattern: reroll_5, target_star_set: "K + R"}
+        - {puuid: g, main_carry_character_id: P, secondary_carry_character_id: O, main_tank_character_id: null, core_set: O + P, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_5, itemized_leveling_pattern: reroll_5, target_star_set: "O + P"}
+        - {puuid: h, main_carry_character_id: P, secondary_carry_character_id: null, main_tank_character_id: null, core_set: P, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_5, itemized_leveling_pattern: reroll_6, target_star_set: "O + P"}
+        - {puuid: i, main_carry_character_id: P, secondary_carry_character_id: O, main_tank_character_id: null, core_set: O + P, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_6, itemized_leveling_pattern: reroll_6, target_star_set: "P"}
+        - {puuid: j, main_carry_character_id: AHRI, secondary_carry_character_id: null, main_tank_character_id: LEONA, core_set: AHRI + LEONA, cap_character_id: null, cap_full_items: null, tank_cap_character_id: MUNDO, leveling_pattern: fast_8, itemized_leveling_pattern: fast_8, target_star_set: "AHRI + LEONA"}
+        - {puuid: k, main_carry_character_id: AHRI, secondary_carry_character_id: null, main_tank_character_id: LEONA, core_set: AHRI, cap_character_id: null, cap_full_items: null, tank_cap_character_id: MUNDO, leveling_pattern: fast_8, itemized_leveling_pattern: fast_8, target_star_set: "AHRI"}
+        - {puuid: l, main_carry_character_id: H, secondary_carry_character_id: null, main_tank_character_id: null, core_set: H, cap_character_id: G, cap_full_items: 2, tank_cap_character_id: null, leveling_pattern: reroll_6, itemized_leveling_pattern: reroll_6, target_star_set: "H"}
+        - {puuid: n, main_carry_character_id: P, secondary_carry_character_id: O, main_tank_character_id: B, core_set: B + O + P, cap_character_id: E, cap_full_items: 3, tank_cap_character_id: D, leveling_pattern: reroll_5, itemized_leveling_pattern: reroll_5, target_star_set: "O + P"}
+        - {puuid: o, main_carry_character_id: E, secondary_carry_character_id: P, main_tank_character_id: null, core_set: E + P, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_6, itemized_leveling_pattern: reroll_6, target_star_set: "E + P"}
+        - {puuid: m, main_carry_character_id: G, secondary_carry_character_id: null, main_tank_character_id: H, core_set: G + H, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: fast_9, itemized_leveling_pattern: fast_9, target_star_set: "G + H"}
+        - {puuid: p, main_carry_character_id: M, secondary_carry_character_id: null, main_tank_character_id: L, core_set: L + M, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: fast_8, itemized_leveling_pattern: fast_8, target_star_set: "L"}
+        - {puuid: q, main_carry_character_id: M, secondary_carry_character_id: null, main_tank_character_id: L, core_set: L + M, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_7, itemized_leveling_pattern: reroll_7, target_star_set: ""}
+        - {puuid: r, main_carry_character_id: P, secondary_carry_character_id: null, main_tank_character_id: L, core_set: P, cap_character_id: null, cap_full_items: null, tank_cap_character_id: N, leveling_pattern: fast_8, itemized_leveling_pattern: fast_8, target_star_set: "L"}
+        - {puuid: s, main_carry_character_id: P, secondary_carry_character_id: null, main_tank_character_id: null, core_set: P, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_5, itemized_leveling_pattern: reroll_6, target_star_set: "P"}
+        - {puuid: t, main_carry_character_id: Y, secondary_carry_character_id: null, main_tank_character_id: null, core_set: Y, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: fast_8, itemized_leveling_pattern: fast_8, target_star_set: "Y"}
+        - {puuid: u, main_carry_character_id: P, secondary_carry_character_id: null, main_tank_character_id: null, core_set: P, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_6, itemized_leveling_pattern: reroll_6, target_star_set: "P"}
+        - {puuid: v, main_carry_character_id: X, secondary_carry_character_id: null, main_tank_character_id: null, core_set: X, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_7, itemized_leveling_pattern: reroll_7, target_star_set: "X"}
+
+  - name: board_cores_keep_reroll_patterns_of_rerolled_units
+    model: board_cores
+    given:
+      # p4's 3-star Z is on one of its comp's four boards, so it takes its itemized pattern;
+      # Y is at 3 stars on two of B1's three boards (b2's is in its target-star set), so b1 and b2 stay reroll_5
+      - input: ref('board_core_slots')
+        format: sql
+        rows: |
+          SELECT 'M1' AS match_id, 'p1' AS puuid, 19 AS tft_set_number,
+            CAST(NULL AS STRING) AS main_carry_character_id, CAST(NULL AS INT64) AS main_carry_cost,
+            CAST(NULL AS INT64) AS main_carry_tier, CAST(NULL AS INT64) AS main_carry_full_items,
+            CAST(NULL AS STRING) AS secondary_carry_character_id,
+            CAST(NULL AS INT64) AS secondary_carry_full_items,
+            CAST(NULL AS STRING) AS main_tank_character_id, CAST(NULL AS INT64) AS main_tank_cost,
+            CAST(NULL AS INT64) AS main_tank_tier, CAST(NULL AS INT64) AS main_tank_full_items,
+            CAST(NULL AS STRING) AS secondary_tank_character_id,
+            CAST(NULL AS INT64) AS secondary_tank_full_items, ARRAY<STRING>[] AS core_character_ids,
+            CAST(NULL AS STRING) AS core_set, ARRAY<STRING>['A1', 'A2'] AS target_star_character_ids,
+            'A1 + A2' AS target_star_set, CAST(NULL AS STRING) AS cap_character_id,
+            CAST(NULL AS INT64) AS cap_cost, CAST(NULL AS INT64) AS cap_tier,
+            CAST(NULL AS INT64) AS cap_full_items, CAST(NULL AS STRING) AS tank_cap_character_id,
+            CAST(NULL AS INT64) AS tank_cap_cost, CAST(NULL AS INT64) AS tank_cap_tier,
+            CAST(NULL AS INT64) AS tank_cap_full_items, ARRAY<STRING>[] AS reroll_support_character_ids,
+            'reroll_6' AS itemized_leveling_pattern, 'reroll_6' AS leveling_pattern
+          UNION ALL
+          SELECT 'M1', 'p2', 19, CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS INT64),
+            CAST(NULL AS INT64), CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS STRING),
+            CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS STRING),
+            CAST(NULL AS INT64), ARRAY<STRING>[], CAST(NULL AS STRING), ARRAY<STRING>['A1', 'A2'], 'A1 + A2',
+            CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS INT64),
+            CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS INT64),
+            ARRAY<STRING>[], 'reroll_6', 'reroll_6'
+          UNION ALL
+          SELECT 'M1', 'p3', 19, CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS INT64),
+            CAST(NULL AS INT64), CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS STRING),
+            CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS STRING),
+            CAST(NULL AS INT64), ARRAY<STRING>[], CAST(NULL AS STRING), ARRAY<STRING>['A1', 'A2'], 'A1 + A2',
+            CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS INT64),
+            CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS INT64),
+            ARRAY<STRING>[], 'reroll_6', 'reroll_6'
+          UNION ALL
+          SELECT 'M1', 'p4', 19, CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS INT64),
+            CAST(NULL AS INT64), CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS STRING),
+            CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS STRING),
+            CAST(NULL AS INT64), ARRAY<STRING>[], CAST(NULL AS STRING), ARRAY<STRING>['A1', 'A2'], 'A1 + A2',
+            CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS INT64),
+            CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS INT64),
+            ARRAY<STRING>['Z'], 'reroll_6', 'reroll_5'
+          UNION ALL
+          SELECT 'M1', 'b1', 19, CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS INT64),
+            CAST(NULL AS INT64), CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS STRING),
+            CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS STRING),
+            CAST(NULL AS INT64), ARRAY<STRING>[], CAST(NULL AS STRING), ARRAY<STRING>['B1'], 'B1',
+            CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS INT64),
+            CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS INT64),
+            ARRAY<STRING>['Y'], 'reroll_6', 'reroll_5'
+          UNION ALL
+          SELECT 'M1', 'b2', 19, CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS INT64),
+            CAST(NULL AS INT64), CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS STRING),
+            CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS STRING),
+            CAST(NULL AS INT64), ARRAY<STRING>[], CAST(NULL AS STRING), ARRAY<STRING>['B1', 'Y'], 'B1 + Y',
+            CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS INT64),
+            CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS INT64),
+            ARRAY<STRING>['Y'], 'reroll_6', 'reroll_5'
+          UNION ALL
+          SELECT 'M1', 'b3', 19, CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS INT64),
+            CAST(NULL AS INT64), CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS STRING),
+            CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS STRING),
+            CAST(NULL AS INT64), ARRAY<STRING>[], CAST(NULL AS STRING), ARRAY<STRING>['B1'], 'B1',
+            CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS INT64),
+            CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS INT64),
+            ARRAY<STRING>[], 'reroll_6', 'reroll_6'
+          UNION ALL
+          SELECT 'M1', 'c1', 19, CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS INT64),
+            CAST(NULL AS INT64), CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS STRING),
+            CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS STRING),
+            CAST(NULL AS INT64), ARRAY<STRING>[], CAST(NULL AS STRING), ARRAY<STRING>['C1'], 'C1',
+            CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS INT64),
+            CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS INT64), CAST(NULL AS INT64),
+            ARRAY<STRING>[], 'fast_8', 'fast_8'
+      - input: ref('match_reference_snapshots')
+        rows:
+          - {match_id: M1, channel: live, patch: "19.1b"}
+      - input: ref('seed_annotated_units')
+        rows:
+          - {match_id: M1, puuid: p1, character_id: Z, tier: 2, shop_unit: true}
+          - {match_id: M1, puuid: p4, character_id: Z, tier: 3, shop_unit: true}
+          - {match_id: M1, puuid: b1, character_id: Y, tier: 3, shop_unit: true}
+          - {match_id: M1, puuid: b2, character_id: Y, tier: 3, shop_unit: true}
+    expect:
+      rows:
+        - {puuid: p1, leveling_pattern: reroll_6}
+        - {puuid: p2, leveling_pattern: reroll_6}
+        - {puuid: p3, leveling_pattern: reroll_6}
+        - {puuid: p4, leveling_pattern: reroll_6}
+        - {puuid: b1, leveling_pattern: reroll_5}
+        - {puuid: b2, leveling_pattern: reroll_5}
+        - {puuid: b3, leveling_pattern: reroll_6}
+        - {puuid: c1, leveling_pattern: fast_8}
 
   - name: board_families_merge_one_unit_variants
     model: board_families

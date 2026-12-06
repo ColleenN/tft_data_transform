@@ -6,7 +6,9 @@ models:
       One row per board with what a subset is usually picked by: server
       (the match ID's prefix), placement, elimination round and stage, the
       board's core, caps and leveling pattern (every board_cores column),
-      family, and item counts (every board_item_categories column). A
+      family, the family it went for and whether it hit it
+      (board_family_attempts), and item counts (every board_item_categories
+      column). A
       subset is any query returning match_id and puuid; this table is the
       usual place to start one, and other tables can be joined in (units,
       lobbymates) for anything it lacks. Boards with no reference build

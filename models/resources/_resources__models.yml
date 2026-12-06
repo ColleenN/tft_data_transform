@@ -138,6 +138,22 @@ models:
           arguments:
             combination_of_columns: [match_id, puuid]
 
+  - name: board_family_attempts
+    description: >
+      The family each board went for (attempted_family), whether or not it
+      got there (hit_family). Boards with a family (board_families) keep it.
+      A board with none, usually one whose comp didn't come together, is
+      matched to a family in its set, channel, patch and leveling pattern
+      whose units are all on the board at any star level, its main carry
+      among them; families need var('family_attempt_min_boards') (100)
+      boards, and the one with the most units wins, then the most boards.
+      Boards still undetermined or with no carry, and boards matching no
+      family, are left out.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [match_id, puuid]
+
   - name: board_item_categories
     description: >
       Each board's completed items by category: craftables, emblems
@@ -735,6 +751,69 @@ unit_tests:
         - {puuid: g, target_star_set: K + L + X + Z, family: K + S + Z}
         - {puuid: h, target_star_set: N, family: N}
         - {puuid: i, target_star_set: K + L + Z, family: K + L + Z}
+
+  - name: board_family_attempts_match_missed_boards
+    model: board_family_attempts
+    overrides:
+      vars:
+        family_attempt_min_boards: 2
+    given:
+      - input: ref('board_cores')
+        rows:
+          - {match_id: M1, puuid: a, tft_set_number: 19, leveling_pattern: reroll_7, main_carry_character_id: Z}
+          - {match_id: M1, puuid: b, tft_set_number: 19, leveling_pattern: reroll_7, main_carry_character_id: Z}
+          - {match_id: M1, puuid: c, tft_set_number: 19, leveling_pattern: reroll_7, main_carry_character_id: Z}
+          - {match_id: M1, puuid: d, tft_set_number: 19, leveling_pattern: reroll_7, main_carry_character_id: Z}
+          # missed: every unit of A + Z and of A + B + Z on board, so the bigger family
+          - {match_id: M1, puuid: e, tft_set_number: 19, leveling_pattern: reroll_7, main_carry_character_id: Z}
+          # missed: A + Z on board
+          - {match_id: M1, puuid: f, tft_set_number: 19, leveling_pattern: reroll_7, main_carry_character_id: Z}
+          # missed: main carry isn't a family unit
+          - {match_id: M1, puuid: g, tft_set_number: 19, leveling_pattern: reroll_7, main_carry_character_id: Q}
+          # missed: a family unit isn't on board
+          - {match_id: M1, puuid: h, tft_set_number: 19, leveling_pattern: reroll_7, main_carry_character_id: Z}
+          # missed, but in another pattern
+          - {match_id: M1, puuid: i, tft_set_number: 19, leveling_pattern: fast_8, main_carry_character_id: Z}
+          # hit a family with too few boards to match others to
+          - {match_id: M1, puuid: j, tft_set_number: 19, leveling_pattern: reroll_7, main_carry_character_id: Y}
+          # missed: only the small family's units on board
+          - {match_id: M1, puuid: k, tft_set_number: 19, leveling_pattern: reroll_7, main_carry_character_id: Y}
+          # left out
+          - {match_id: M1, puuid: l, tft_set_number: 19, leveling_pattern: undetermined, main_carry_character_id: Z}
+      - input: ref('match_reference_snapshots')
+        rows:
+          - {match_id: M1, channel: live, patch: "19.1b"}
+      - input: ref('board_families')
+        rows:
+          - {match_id: M1, puuid: a, family: A + Z}
+          - {match_id: M1, puuid: b, family: A + Z}
+          - {match_id: M1, puuid: c, family: A + B + Z}
+          - {match_id: M1, puuid: d, family: A + B + Z}
+          - {match_id: M1, puuid: j, family: X + Y}
+      - input: ref('seed_annotated_units')
+        rows:
+          - {match_id: M1, puuid: e, character_id: A, shop_unit: true}
+          - {match_id: M1, puuid: e, character_id: B, shop_unit: true}
+          - {match_id: M1, puuid: e, character_id: Z, shop_unit: true}
+          - {match_id: M1, puuid: f, character_id: A, shop_unit: true}
+          - {match_id: M1, puuid: f, character_id: Z, shop_unit: true}
+          - {match_id: M1, puuid: g, character_id: A, shop_unit: true}
+          - {match_id: M1, puuid: g, character_id: Z, shop_unit: true}
+          - {match_id: M1, puuid: g, character_id: Q, shop_unit: true}
+          - {match_id: M1, puuid: h, character_id: Z, shop_unit: true}
+          - {match_id: M1, puuid: i, character_id: A, shop_unit: true}
+          - {match_id: M1, puuid: i, character_id: Z, shop_unit: true}
+          - {match_id: M1, puuid: k, character_id: X, shop_unit: true}
+          - {match_id: M1, puuid: k, character_id: Y, shop_unit: true}
+    expect:
+      rows:
+        - {puuid: a, attempted_family: A + Z, hit_family: true}
+        - {puuid: b, attempted_family: A + Z, hit_family: true}
+        - {puuid: c, attempted_family: A + B + Z, hit_family: true}
+        - {puuid: d, attempted_family: A + B + Z, hit_family: true}
+        - {puuid: e, attempted_family: A + B + Z, hit_family: false}
+        - {puuid: f, attempted_family: A + Z, hit_family: false}
+        - {puuid: j, attempted_family: X + Y, hit_family: true}
 
   - name: board_item_categories_counts_and_lobby
     model: board_item_categories

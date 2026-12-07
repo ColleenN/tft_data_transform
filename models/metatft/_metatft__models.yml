@@ -164,6 +164,47 @@ models:
           arguments:
             combination_of_columns: [channel, clustering_id, tft_set_number, patch, leveling_pattern, family, stage, cluster]
 
+  - name: metatft_comp_lineage
+    description: >
+      Where a comp's boards went (direction to) or came from (from), up to
+      var('metatft_lineage_max_hops') (3) stages away, by chaining
+      metatft_comp_transitions. Each step is assumed to depend only on the
+      board's current comp. For to, a -1 to_cluster is boards that dropped out
+      before to_stage; a from comp's probabilities for a stage plus its -1 rows
+      up to that stage add to 1, and final_place_avg is the placement of the
+      boards on the last step. For from, boards MetaTFT couldn't place in the
+      previous stage are left out, and final_place_avg is only kept for one
+      step.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [channel, clustering_id, direction, from_stage, from_cluster, to_stage, to_cluster]
+
+  - name: metatft_family_origins
+    description: >
+      Which comps a comp family's boards were on at stages 2-5: its stage 5
+      matches (metatft_family_matches), weighted by their boards, followed
+      back through metatft_comp_lineage. share adds to 1 per family and
+      stage. A family with no stage 5 match starts from its best-ranked stage
+      5 comp and has via_match false.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [channel, clustering_id, tft_set_number, patch, leveling_pattern, family, stage, cluster]
+
+  - name: metatft_comp_destinations
+    description: >
+      Where the boards on each stage 2-4 comp ended up: the stage 5 comps they
+      reached, or -1 for those that dropped out before to_stage, with
+      final_place_avg from metatft_comp_lineage. A stage 5 comp has one row
+      per family it matches (num_matched_families of them) and one with no
+      family if it matches none, so sum probability over destinations, not
+      rows.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [channel, clustering_id, from_stage, from_cluster, to_stage, to_cluster, leveling_pattern, family]
+
 unit_tests:
   - name: metatft_latest_overview_newest_copy_per_clustering
     model: metatft_latest_overview
@@ -468,3 +509,90 @@ unit_tests:
         - {clustering_id: 1, patch: "19.1", family: A + B, stage: 5, cluster: "0", similarity: 1.0, core_min_share: 1.0, match_rank: 1, is_match: true}
         - {clustering_id: 2, patch: "19.1b", family: A + B, stage: 5, cluster: "0", similarity: 1.0, core_min_share: 1.0, match_rank: 1, is_match: true}
         - {clustering_id: 2, patch: "19.1b", family: A + B, stage: 4, cluster: "0", similarity: 0.5, core_min_share: 1.0, match_rank: 1, is_match: false}
+
+  - name: metatft_comp_lineage_chains_transitions
+    model: metatft_comp_lineage
+    given:
+      - input: ref('metatft_comp_transitions')
+        rows:
+          - {channel: live, clustering_id: 1, direction: to, stage: 2, cluster: a, linked_stage: 3, linked_cluster: b, matchup_count: 3.0, final_place_avg: 4.0}
+          - {channel: live, clustering_id: 1, direction: to, stage: 2, cluster: a, linked_stage: 3, linked_cluster: "-1", matchup_count: 1.0, final_place_avg: 8.0}
+          - {channel: live, clustering_id: 1, direction: to, stage: 3, cluster: b, linked_stage: 4, linked_cluster: c, matchup_count: 1.0, final_place_avg: 2.0}
+          - {channel: live, clustering_id: 1, direction: to, stage: 3, cluster: b, linked_stage: 4, linked_cluster: d, matchup_count: 1.0, final_place_avg: 6.0}
+          # MetaTFT couldn't place half of c's boards in stage 3
+          - {channel: live, clustering_id: 1, direction: from, stage: 4, cluster: c, linked_stage: 3, linked_cluster: b, matchup_count: 2.0, final_place_avg: 3.0}
+          - {channel: live, clustering_id: 1, direction: from, stage: 4, cluster: c, linked_stage: 3, linked_cluster: "-1", matchup_count: 2.0, final_place_avg: 5.0}
+          - {channel: live, clustering_id: 1, direction: from, stage: 3, cluster: b, linked_stage: 2, linked_cluster: a, matchup_count: 1.0, final_place_avg: 3.0}
+          - {channel: live, clustering_id: 1, direction: from, stage: 3, cluster: b, linked_stage: 2, linked_cluster: e, matchup_count: 3.0, final_place_avg: 5.0}
+    expect:
+      rows:
+        - {direction: to, from_stage: 2, from_cluster: a, to_stage: 3, to_cluster: b, hops: 1, probability: 0.75, final_place_avg: 4.0}
+        - {direction: to, from_stage: 2, from_cluster: a, to_stage: 3, to_cluster: "-1", hops: 1, probability: 0.25, final_place_avg: 8.0}
+        - {direction: to, from_stage: 3, from_cluster: b, to_stage: 4, to_cluster: c, hops: 1, probability: 0.5, final_place_avg: 2.0}
+        - {direction: to, from_stage: 3, from_cluster: b, to_stage: 4, to_cluster: d, hops: 1, probability: 0.5, final_place_avg: 6.0}
+        - {direction: to, from_stage: 2, from_cluster: a, to_stage: 4, to_cluster: c, hops: 2, probability: 0.375, final_place_avg: 2.0}
+        - {direction: to, from_stage: 2, from_cluster: a, to_stage: 4, to_cluster: d, hops: 2, probability: 0.375, final_place_avg: 6.0}
+        - {direction: from, from_stage: 4, from_cluster: c, to_stage: 3, to_cluster: b, hops: 1, probability: 1.0, final_place_avg: 3.0}
+        - {direction: from, from_stage: 3, from_cluster: b, to_stage: 2, to_cluster: a, hops: 1, probability: 0.25, final_place_avg: 3.0}
+        - {direction: from, from_stage: 3, from_cluster: b, to_stage: 2, to_cluster: e, hops: 1, probability: 0.75, final_place_avg: 5.0}
+        - {direction: from, from_stage: 4, from_cluster: c, to_stage: 2, to_cluster: a, hops: 2, probability: 0.25, final_place_avg: null}
+        - {direction: from, from_stage: 4, from_cluster: c, to_stage: 2, to_cluster: e, hops: 2, probability: 0.75, final_place_avg: null}
+
+  - name: metatft_family_origins_weights_stage_5_matches
+    model: metatft_family_origins
+    given:
+      - input: ref('metatft_family_matches')
+        rows:
+          - {channel: live, clustering_id: 1, tft_set_number: 19, patch: "19.1b", leveling_pattern: fast_8, family: F, stage: 5, cluster: x, match_rank: 1, is_match: true}
+          - {channel: live, clustering_id: 1, tft_set_number: 19, patch: "19.1b", leveling_pattern: fast_8, family: F, stage: 5, cluster: y, match_rank: 2, is_match: true}
+          - {channel: live, clustering_id: 1, tft_set_number: 19, patch: "19.1b", leveling_pattern: fast_8, family: F, stage: 4, cluster: p, match_rank: 1, is_match: true}
+          # G matches nothing, so it starts from its best guess
+          - {channel: live, clustering_id: 1, tft_set_number: 19, patch: "19.1b", leveling_pattern: reroll_6, family: G, stage: 5, cluster: y, match_rank: 1, is_match: false}
+          - {channel: live, clustering_id: 1, tft_set_number: 19, patch: "19.1b", leveling_pattern: reroll_6, family: G, stage: 5, cluster: x, match_rank: 2, is_match: false}
+      - input: ref('metatft_comps')
+        rows:
+          - {channel: live, clustering_id: 1, stage: 5, cluster: x, matchup_count: 30}
+          - {channel: live, clustering_id: 1, stage: 5, cluster: y, matchup_count: 10}
+          - {channel: live, clustering_id: 1, stage: 4, cluster: p, matchup_count: 50}
+      - input: ref('metatft_comp_lineage')
+        rows:
+          - {channel: live, clustering_id: 1, direction: from, from_stage: 5, from_cluster: x, to_stage: 4, to_cluster: p, hops: 1, probability: 1.0}
+          - {channel: live, clustering_id: 1, direction: from, from_stage: 5, from_cluster: y, to_stage: 4, to_cluster: p, hops: 1, probability: 0.5}
+          - {channel: live, clustering_id: 1, direction: from, from_stage: 5, from_cluster: y, to_stage: 4, to_cluster: q, hops: 1, probability: 0.5}
+          - {channel: live, clustering_id: 1, direction: from, from_stage: 5, from_cluster: x, to_stage: 3, to_cluster: r, hops: 2, probability: 1.0}
+          - {channel: live, clustering_id: 1, direction: from, from_stage: 5, from_cluster: y, to_stage: 3, to_cluster: r, hops: 2, probability: 1.0}
+          - {channel: live, clustering_id: 1, direction: to, from_stage: 4, from_cluster: p, to_stage: 5, to_cluster: x, hops: 1, probability: 1.0}
+    expect:
+      rows:
+        - {family: F, stage: 5, cluster: x, share: 0.75, via_match: true}
+        - {family: F, stage: 5, cluster: y, share: 0.25, via_match: true}
+        - {family: F, stage: 4, cluster: p, share: 0.875, via_match: true}
+        - {family: F, stage: 4, cluster: q, share: 0.125, via_match: true}
+        - {family: F, stage: 3, cluster: r, share: 1.0, via_match: true}
+        - {family: G, stage: 5, cluster: y, share: 1.0, via_match: false}
+        - {family: G, stage: 4, cluster: p, share: 0.5, via_match: false}
+        - {family: G, stage: 4, cluster: q, share: 0.5, via_match: false}
+        - {family: G, stage: 3, cluster: r, share: 1.0, via_match: false}
+
+  - name: metatft_comp_destinations_labels_stage_5_comps
+    model: metatft_comp_destinations
+    given:
+      - input: ref('metatft_comp_lineage')
+        rows:
+          - {channel: live, clustering_id: 1, direction: to, from_stage: 2, from_cluster: a, to_stage: 5, to_cluster: x, hops: 3, probability: 0.5, final_place_avg: 3.0}
+          - {channel: live, clustering_id: 1, direction: to, from_stage: 2, from_cluster: a, to_stage: 5, to_cluster: z, hops: 3, probability: 0.2, final_place_avg: 5.0}
+          - {channel: live, clustering_id: 1, direction: to, from_stage: 2, from_cluster: a, to_stage: 4, to_cluster: "-1", hops: 2, probability: 0.3, final_place_avg: 7.5}
+          # a stage on the way, and a step back: neither is a destination
+          - {channel: live, clustering_id: 1, direction: to, from_stage: 2, from_cluster: a, to_stage: 4, to_cluster: c, hops: 2, probability: 0.7, final_place_avg: 3.5}
+          - {channel: live, clustering_id: 1, direction: from, from_stage: 5, from_cluster: x, to_stage: 4, to_cluster: c, hops: 1, probability: 1.0}
+      - input: ref('metatft_family_matches')
+        rows:
+          - {channel: live, clustering_id: 1, tft_set_number: 19, patch: "19.1b", leveling_pattern: fast_8, family: F, stage: 5, cluster: x, similarity: 0.9, core_min_share: 0.8, is_match: true}
+          - {channel: live, clustering_id: 1, tft_set_number: 19, patch: "19.1b", leveling_pattern: reroll_7, family: G, stage: 5, cluster: x, similarity: 0.95, core_min_share: 0.7, is_match: true}
+          - {channel: live, clustering_id: 1, tft_set_number: 19, patch: "19.1b", leveling_pattern: fast_8, family: H, stage: 5, cluster: z, similarity: 0.6, core_min_share: 0.1, is_match: false}
+    expect:
+      rows:
+        - {to_stage: 5, to_cluster: x, probability: 0.5, final_place_avg: 3.0, family: F, num_matched_families: 2}
+        - {to_stage: 5, to_cluster: x, probability: 0.5, final_place_avg: 3.0, family: G, num_matched_families: 2}
+        - {to_stage: 5, to_cluster: z, probability: 0.2, final_place_avg: 5.0, family: null, num_matched_families: 0}
+        - {to_stage: 4, to_cluster: "-1", probability: 0.3, final_place_avg: 7.5, family: null, num_matched_families: 0}

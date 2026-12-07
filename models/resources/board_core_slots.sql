@@ -10,7 +10,11 @@
 -- var('core_min_full_items') full items sets the core's cost, and any carry
 -- with that many items costing more (and at least var('cap_min_cost')) is a
 -- cap. Pricier units holding a single item are usually item holders or
--- utility, not caps.
+-- utility, not caps. When the core's cheapest carry costs up to
+-- var('reroll_max_cost') but the board isn't a reroll, its pattern comes from
+-- the cheapest itemized unit costing more at its target star level, and no
+-- unit costing up to that is a cap or tank cap: a 3-cost holding utility
+-- items doesn't make the 4-cost carry beside it a cap on a fast 8 board.
 -- The cost floor keeps reroll boards that also reroll a slightly pricier
 -- carry (a 1-cost with a 2-cost, say) in one core. Costs a tier apart can be
 -- rerolled together (1 and 2, or 2 and 3), but no level has good odds for
@@ -146,6 +150,13 @@ target_star_costs AS (
     GROUP BY match_id, puuid
 ),
 
+pattern_costs AS (
+    SELECT core_costs.match_id, core_costs.puuid, target_star_costs.target_star_cost AS pattern_cost
+    FROM            core_costs
+        INNER JOIN  target_star_costs USING (match_id, puuid)
+    WHERE core_costs.reroll_cost IS NULL AND core_costs.core_cost <= {{ var('reroll_max_cost', 3) }}
+),
+
 slotted_units AS (
     SELECT
         itemized_units.*,
@@ -156,6 +167,7 @@ slotted_units AS (
                 AND itemized_units.full_items >= {{ core_min_full_items }}
                 AND itemized_units.cost > core_costs.core_cost
                 AND itemized_units.cost >= {{ var('cap_min_cost', 4) }}
+                AND itemized_units.cost > IFNULL(pattern_costs.pattern_cost, 0)
             THEN 'cap'
             WHEN itemized_units.full_items >= {{ core_min_full_items }}
                 AND itemized_units.tier >= 3
@@ -165,6 +177,7 @@ slotted_units AS (
                 AND itemized_units.full_items >= {{ core_min_full_items }}
                 AND itemized_units.cost > core_costs.core_cost
                 AND itemized_units.cost >= {{ var('tank_cap_min_cost', 5) }}
+                AND itemized_units.cost > IFNULL(pattern_costs.pattern_cost, 0)
             THEN 'tank_cap'
             ELSE itemized_units.side
         END AS slot,
@@ -181,6 +194,7 @@ slotted_units AS (
         ) AS target_star_character_id
     FROM            itemized_units
         LEFT JOIN   core_costs USING (match_id, puuid)
+        LEFT JOIN   pattern_costs USING (match_id, puuid)
 ),
 
 ranked AS (

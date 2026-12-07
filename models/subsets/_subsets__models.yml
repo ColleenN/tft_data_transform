@@ -74,6 +74,9 @@ unit_tests:
       - input: ref('board_families')
         rows:
           - {match_id: EUW1_1, puuid: a, family: T + X}
+      - input: ref('board_family_attempts')
+        rows:
+          - {match_id: EUW1_1, puuid: a, attempted_family: T + X, hit_family: true}
       - input: ref('board_item_categories')
         rows:
           - {match_id: EUW1_1, puuid: a, tft_set_number: 19, radiants: 1, has_emblem_granter: false}

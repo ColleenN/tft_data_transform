@@ -72,6 +72,14 @@ models:
       is a tank cap (tank_cap_character_id), and other tanks are core. When
       the tank cap holds every tank item, the main tank is the board's best
       unitemized tank costing under that (highest star, then cost). A
+      unit costing var('always_cap_min_cost') (7) or more is always a cap
+      (or tank cap), whatever it holds, and never sets the core's cost or
+      the pattern; Set 19's 7-costs only appear at level 10, on top of
+      whatever board got there. Such a board has room for more than one
+      cap, so a 7-cost fills cap_character_id only when there's no
+      cheaper cap, and cap_character_ids (joined as cap_set) lists every
+      cap and tank cap. A board whose only itemized carries are 7-costs is
+      no_carry. A
       3-star unit costing var('three_star_cap_min_cost') (4) or more with
       var('core_min_full_items') or more items is also a cap (or tank cap),
       ahead of any other: usually the core's own main carry or tank, so it
@@ -123,32 +131,32 @@ models:
           arguments:
             combination_of_columns: [match_id, puuid]
 
-  - name: board_families
+  - name: board_fragments
     description: >
-      Each board's family, from its target_star_set (board_cores). Per set,
-      channel, patch and leveling pattern, a set's parent is the most common
-      set with more boards that differs from it by one unit (swap, extra or
-      missing) and shares at least var('family_min_shared_units') (2) units
-      with it; the family follows parents var('family_merge_hops') (8)
-      times, enough for every chain to reach a set that is its own
-      parent. Boards still undetermined or with no target-star unit are left
-      out.
+      One row per board and fielded shop unit (highest star level if fielded
+      more than once), tagged with its fragment: core (in board_cores'
+      core_set), cap (in cap_set) or shell (anything else). target_tier is
+      the star level the unit aims for on the board's leveling pattern: 3 on
+      a reroll pattern for units costing no more than the pattern's reroll
+      carry (seed_leveling_patterns, up to var('reroll_max_cost')), 2 up to
+      var('two_star_target_max_cost') (5), 1 above that.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
-            combination_of_columns: [match_id, puuid]
+            combination_of_columns: [match_id, puuid, character_id]
 
-  - name: board_family_attempts
+  - name: board_families
     description: >
-      The family each board went for (attempted_family), whether or not it
-      got there (hit_family). Boards with a family (board_families) keep it.
-      A board with none, usually one whose comp didn't come together, is
-      matched to a family in its set, channel, patch and leveling pattern
-      whose units are all on the board at any star level, its main carry
-      among them; families need var('family_attempt_min_boards') (100)
-      boards, and the one with the most units wins, then the most boards.
-      Boards still undetermined or with no carry, and boards matching no
-      family, are left out.
+      Each board's family, the root of its core's tree. Per set, channel,
+      patch and leveling pattern, a core in core_parents follows its parents
+      var('family_merge_hops') (8) times, enough for every chain to reach a
+      core that is its own parent. A less common core joins the family of the
+      most common core in core_parents that differs from it by at most one
+      unit each way and shares one with it. Boards count toward their family
+      whether or not they got there: hit_family says whether every core unit
+      reached its target star level (board_fragments). Boards still
+      undetermined, with no carry, with no core, or whose core joins no
+      family are left out.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -204,7 +212,7 @@ models:
     description: >
       The core sets each family (board_families) plays, per set, channel,
       patch and leveling pattern, where a board's core set is its
-      target_star_set. The family's most common set is its
+      core_set (board_cores). The family's most common set is its
       standard core (variant_type = standard); other sets list the units
       they add and drop against it and are a swap (one in, one out), extra
       (one added), missing (one dropped) or other. cap_rate is the share of
@@ -614,6 +622,75 @@ unit_tests:
         - {puuid: u, main_carry_character_id: P, secondary_carry_character_id: null, main_tank_character_id: null, core_set: P, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_6, itemized_leveling_pattern: reroll_6, target_star_set: "P"}
         - {puuid: v, main_carry_character_id: X, secondary_carry_character_id: null, main_tank_character_id: null, core_set: X, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_7, itemized_leveling_pattern: reroll_7, target_star_set: "X"}
 
+  - name: board_core_slots_seven_costs_always_cap
+    model: board_core_slots
+    given:
+      - input: ref('seed_annotated_unit_items')
+        rows:
+          # a: 7-cost carry SONA holds the most items, but 4-cost A sets the core and pattern
+          - {match_id: LIVE1_1, puuid: a, character_id: A, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: LIVE1_1, puuid: a, character_id: A, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: LIVE1_1, puuid: a, character_id: SONA, tier: 1, unit_instance_index: 1, num_components: 0}
+          - {match_id: LIVE1_1, puuid: a, character_id: SONA, tier: 1, unit_instance_index: 1, num_components: 0}
+          - {match_id: LIVE1_1, puuid: a, character_id: SONA, tier: 1, unit_instance_index: 1, num_components: 0}
+          # b: SONA is the only unit with 2 items; 2-cost P (1 item) is main carry and sets the pattern
+          - {match_id: LIVE1_1, puuid: b, character_id: SONA, tier: 1, unit_instance_index: 1, num_components: 0}
+          - {match_id: LIVE1_1, puuid: b, character_id: SONA, tier: 1, unit_instance_index: 1, num_components: 0}
+          - {match_id: LIVE1_1, puuid: b, character_id: P, tier: 2, unit_instance_index: 1, num_components: 0}
+          # c: a 7-cost tank with 1 item is a tank cap
+          - {match_id: LIVE1_1, puuid: c, character_id: A, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: LIVE1_1, puuid: c, character_id: A, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: LIVE1_1, puuid: c, character_id: BIGTANK, tier: 1, unit_instance_index: 1, num_components: 0}
+          # d: 5-cost cap Z keeps the cap slot though SONA holds more; both are listed
+          - {match_id: LIVE1_1, puuid: d, character_id: A, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: LIVE1_1, puuid: d, character_id: A, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: LIVE1_1, puuid: d, character_id: Z, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: LIVE1_1, puuid: d, character_id: Z, tier: 2, unit_instance_index: 1, num_components: 0}
+          - {match_id: LIVE1_1, puuid: d, character_id: SONA, tier: 1, unit_instance_index: 1, num_components: 0}
+          - {match_id: LIVE1_1, puuid: d, character_id: SONA, tier: 1, unit_instance_index: 1, num_components: 0}
+          - {match_id: LIVE1_1, puuid: d, character_id: SONA, tier: 1, unit_instance_index: 1, num_components: 0}
+          # e: only SONA holds items, so there's no carry
+          - {match_id: LIVE1_1, puuid: e, character_id: SONA, tier: 1, unit_instance_index: 1, num_components: 0}
+          - {match_id: LIVE1_1, puuid: e, character_id: SONA, tier: 1, unit_instance_index: 1, num_components: 0}
+      - input: ref('seed_annotated_units')
+        rows:
+          - {match_id: LIVE1_1, puuid: a, character_id: A, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_MagicCaster, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: a, character_id: SONA, tier: 1, unit_instance_index: 1, rarity: 7, role: DA_Role_MagicSpecialist, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: b, character_id: SONA, tier: 1, unit_instance_index: 1, rarity: 7, role: DA_Role_MagicSpecialist, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: b, character_id: P, tier: 2, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: c, character_id: A, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_MagicCaster, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: c, character_id: BIGTANK, tier: 1, unit_instance_index: 1, rarity: 7, role: DA_Role_Tank, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: d, character_id: A, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_MagicCaster, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: d, character_id: Z, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_MagicCaster, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: d, character_id: SONA, tier: 1, unit_instance_index: 1, rarity: 7, role: DA_Role_MagicSpecialist, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: e, character_id: SONA, tier: 1, unit_instance_index: 1, rarity: 7, role: DA_Role_MagicSpecialist, shop_unit: true}
+      - input: ref('seed_annotated_boards')
+        rows:
+          - {match_id: LIVE1_1, puuid: a, tft_set_number: 19, last_round: 40}
+          - {match_id: LIVE1_1, puuid: b, tft_set_number: 19, last_round: 40}
+          - {match_id: LIVE1_1, puuid: c, tft_set_number: 19, last_round: 40}
+          - {match_id: LIVE1_1, puuid: d, tft_set_number: 19, last_round: 40}
+          - {match_id: LIVE1_1, puuid: e, tft_set_number: 19, last_round: 40}
+      - input: ref('set_hero_augment_units')
+        rows:
+          - {source_object: a.gz, set_num: 19, api_name: H, augment_api_name: H_HEROAUGMENT, hero_form_api_name: null}
+      - input: ref('seed_round_schedule')
+        rows:
+          - {set_num: 19, round_num: 40, stage: 7}
+      - input: ref('seed_leveling_patterns')
+        rows:
+          - {set_num: 19, carry_cost: 2, leveling_pattern: reroll_6}
+          - {set_num: 19, carry_cost: 4, leveling_pattern: fast_8}
+          - {set_num: 19, carry_cost: 5, leveling_pattern: fast_9}
+          - {set_num: 19, carry_cost: 7, leveling_pattern: seven_cost}
+    expect:
+      rows:
+        - {puuid: a, main_carry_character_id: A, core_set: A, target_star_set: A, cap_character_id: SONA, cap_full_items: 3, tank_cap_character_id: null, cap_set: SONA, leveling_pattern: fast_8}
+        - {puuid: b, main_carry_character_id: P, core_set: "", target_star_set: "", cap_character_id: SONA, cap_full_items: 2, tank_cap_character_id: null, cap_set: SONA, leveling_pattern: reroll_6}
+        - {puuid: c, main_carry_character_id: A, core_set: A, target_star_set: A, cap_character_id: null, cap_full_items: null, tank_cap_character_id: BIGTANK, cap_set: BIGTANK, leveling_pattern: fast_8}
+        - {puuid: d, main_carry_character_id: A, core_set: A, target_star_set: A, cap_character_id: Z, cap_full_items: 2, tank_cap_character_id: null, cap_set: SONA + Z, leveling_pattern: fast_8}
+        - {puuid: e, main_carry_character_id: null, core_set: "", target_star_set: "", cap_character_id: SONA, cap_full_items: 2, tank_cap_character_id: null, cap_set: SONA, leveling_pattern: no_carry}
+
   - name: board_cores_keep_reroll_patterns_of_rerolled_units
     model: board_cores
     given:
@@ -714,106 +791,78 @@ unit_tests:
         - {puuid: b3, leveling_pattern: reroll_6}
         - {puuid: c1, leveling_pattern: fast_8}
 
-  - name: board_families_merge_one_unit_variants
-    model: board_families
+  - name: board_fragments_core_cap_shell
+    model: board_fragments
     given:
       - input: ref('board_cores')
         rows:
-          # standard set
-          - {match_id: M1, puuid: a, tft_set_number: 19, leveling_pattern: reroll_5, target_star_set: K + S + Z}
-          - {match_id: M1, puuid: b, tft_set_number: 19, leveling_pattern: reroll_5, target_star_set: K + S + Z}
-          - {match_id: M1, puuid: c, tft_set_number: 19, leveling_pattern: reroll_5, target_star_set: K + S + Z}
-          # extra L
-          - {match_id: M1, puuid: d, tft_set_number: 19, leveling_pattern: reroll_5, target_star_set: K + L + S + Z}
-          - {match_id: M1, puuid: e, tft_set_number: 19, leveling_pattern: reroll_5, target_star_set: K + L + S + Z}
-          # L for S: a swap of the standard
-          - {match_id: M1, puuid: f, tft_set_number: 19, leveling_pattern: reroll_5, target_star_set: K + L + Z}
-          # X for S on the extra-L set: two hops from the standard
-          - {match_id: M1, puuid: g, tft_set_number: 19, leveling_pattern: reroll_5, target_star_set: K + L + X + Z}
-          # one unit only: shares fewer than 2 with anything, so its own family
-          - {match_id: M1, puuid: h, tft_set_number: 19, leveling_pattern: reroll_5, target_star_set: N}
-          # the standard set in another pattern is a separate family
-          - {match_id: M1, puuid: i, tft_set_number: 19, leveling_pattern: reroll_6, target_star_set: K + L + Z}
-          # left out
-          - {match_id: M1, puuid: j, tft_set_number: 19, leveling_pattern: undetermined, target_star_set: K + S + Z}
-          - {match_id: M1, puuid: k, tft_set_number: 19, leveling_pattern: reroll_5, target_star_set: ""}
+          - {match_id: M1, puuid: a, tft_set_number: 19, leveling_pattern: reroll_7, core_set: A + B, cap_set: E}
+          - {match_id: M1, puuid: b, tft_set_number: 19, leveling_pattern: fast_8, core_set: B, cap_set: ""}
       - input: ref('match_reference_snapshots')
         rows:
           - {match_id: M1, channel: live, patch: "19.1b"}
-    expect:
-      rows:
-        - {puuid: a, target_star_set: K + S + Z, family: K + S + Z}
-        - {puuid: b, target_star_set: K + S + Z, family: K + S + Z}
-        - {puuid: c, target_star_set: K + S + Z, family: K + S + Z}
-        - {puuid: d, target_star_set: K + L + S + Z, family: K + S + Z}
-        - {puuid: e, target_star_set: K + L + S + Z, family: K + S + Z}
-        - {puuid: f, target_star_set: K + L + Z, family: K + S + Z}
-        - {puuid: g, target_star_set: K + L + X + Z, family: K + S + Z}
-        - {puuid: h, target_star_set: N, family: N}
-        - {puuid: i, target_star_set: K + L + Z, family: K + L + Z}
-
-  - name: board_family_attempts_match_missed_boards
-    model: board_family_attempts
-    overrides:
-      vars:
-        family_attempt_min_boards: 2
-    given:
-      - input: ref('board_cores')
+      - input: ref('seed_leveling_patterns')
         rows:
-          - {match_id: M1, puuid: a, tft_set_number: 19, leveling_pattern: reroll_7, main_carry_character_id: Z}
-          - {match_id: M1, puuid: b, tft_set_number: 19, leveling_pattern: reroll_7, main_carry_character_id: Z}
-          - {match_id: M1, puuid: c, tft_set_number: 19, leveling_pattern: reroll_7, main_carry_character_id: Z}
-          - {match_id: M1, puuid: d, tft_set_number: 19, leveling_pattern: reroll_7, main_carry_character_id: Z}
-          # missed: every unit of A + Z and of A + B + Z on board, so the bigger family
-          - {match_id: M1, puuid: e, tft_set_number: 19, leveling_pattern: reroll_7, main_carry_character_id: Z}
-          # missed: A + Z on board
-          - {match_id: M1, puuid: f, tft_set_number: 19, leveling_pattern: reroll_7, main_carry_character_id: Z}
-          # missed: main carry isn't a family unit
-          - {match_id: M1, puuid: g, tft_set_number: 19, leveling_pattern: reroll_7, main_carry_character_id: Q}
-          # missed: a family unit isn't on board
-          - {match_id: M1, puuid: h, tft_set_number: 19, leveling_pattern: reroll_7, main_carry_character_id: Z}
-          # missed, but in another pattern
-          - {match_id: M1, puuid: i, tft_set_number: 19, leveling_pattern: fast_8, main_carry_character_id: Z}
-          # hit a family with too few boards to match others to
-          - {match_id: M1, puuid: j, tft_set_number: 19, leveling_pattern: reroll_7, main_carry_character_id: Y}
-          # missed: only the small family's units on board
-          - {match_id: M1, puuid: k, tft_set_number: 19, leveling_pattern: reroll_7, main_carry_character_id: Y}
-          # left out
-          - {match_id: M1, puuid: l, tft_set_number: 19, leveling_pattern: undetermined, main_carry_character_id: Z}
-      - input: ref('match_reference_snapshots')
-        rows:
-          - {match_id: M1, channel: live, patch: "19.1b"}
-      - input: ref('board_families')
-        rows:
-          - {match_id: M1, puuid: a, family: A + Z}
-          - {match_id: M1, puuid: b, family: A + Z}
-          - {match_id: M1, puuid: c, family: A + B + Z}
-          - {match_id: M1, puuid: d, family: A + B + Z}
-          - {match_id: M1, puuid: j, family: X + Y}
+          - {set_num: 19, carry_cost: 3, leveling_pattern: reroll_7}
+          - {set_num: 19, carry_cost: 4, leveling_pattern: fast_8}
       - input: ref('seed_annotated_units')
         rows:
-          - {match_id: M1, puuid: e, character_id: A, shop_unit: true}
-          - {match_id: M1, puuid: e, character_id: B, shop_unit: true}
-          - {match_id: M1, puuid: e, character_id: Z, shop_unit: true}
-          - {match_id: M1, puuid: f, character_id: A, shop_unit: true}
-          - {match_id: M1, puuid: f, character_id: Z, shop_unit: true}
-          - {match_id: M1, puuid: g, character_id: A, shop_unit: true}
-          - {match_id: M1, puuid: g, character_id: Z, shop_unit: true}
-          - {match_id: M1, puuid: g, character_id: Q, shop_unit: true}
-          - {match_id: M1, puuid: h, character_id: Z, shop_unit: true}
-          - {match_id: M1, puuid: i, character_id: A, shop_unit: true}
-          - {match_id: M1, puuid: i, character_id: Z, shop_unit: true}
-          - {match_id: M1, puuid: k, character_id: X, shop_unit: true}
-          - {match_id: M1, puuid: k, character_id: Y, shop_unit: true}
+          - {match_id: M1, puuid: a, character_id: A, tier: 3, rarity: 3, shop_unit: true}
+          - {match_id: M1, puuid: a, character_id: B, tier: 2, rarity: 4, shop_unit: true}
+          # fielded twice: counts once, at its higher star level
+          - {match_id: M1, puuid: a, character_id: C, tier: 1, rarity: 1, shop_unit: true}
+          - {match_id: M1, puuid: a, character_id: C, tier: 2, rarity: 1, shop_unit: true}
+          - {match_id: M1, puuid: a, character_id: E, tier: 1, rarity: 7, shop_unit: true}
+          - {match_id: M1, puuid: a, character_id: T, tier: 1, rarity: 1, shop_unit: false}
+          - {match_id: M1, puuid: b, character_id: A, tier: 2, rarity: 3, shop_unit: true}
+          - {match_id: M1, puuid: b, character_id: B, tier: 2, rarity: 4, shop_unit: true}
     expect:
       rows:
-        - {puuid: a, attempted_family: A + Z, hit_family: true}
-        - {puuid: b, attempted_family: A + Z, hit_family: true}
-        - {puuid: c, attempted_family: A + B + Z, hit_family: true}
-        - {puuid: d, attempted_family: A + B + Z, hit_family: true}
-        - {puuid: e, attempted_family: A + B + Z, hit_family: false}
-        - {puuid: f, attempted_family: A + Z, hit_family: false}
-        - {puuid: j, attempted_family: X + Y, hit_family: true}
+        - {puuid: a, character_id: A, tier: 3, fragment: core, target_tier: 3}
+        - {puuid: a, character_id: B, tier: 2, fragment: core, target_tier: 2}
+        - {puuid: a, character_id: C, tier: 2, fragment: shell, target_tier: 3}
+        - {puuid: a, character_id: E, tier: 1, fragment: cap, target_tier: 1}
+        - {puuid: b, character_id: A, tier: 2, fragment: shell, target_tier: 2}
+        - {puuid: b, character_id: B, tier: 2, fragment: core, target_tier: 2}
+
+  - name: board_families_walk_core_trees
+    model: board_families
+    given:
+      - input: ref('board_fragments')
+        rows:
+          # a: hits its root core; a shell unit below its target doesn't count
+          - {match_id: M1, puuid: a, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, core_set: "A + B", character_id: A, fragment: core, tier: 2, target_tier: 2}
+          - {match_id: M1, puuid: a, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, core_set: "A + B", character_id: B, fragment: core, tier: 2, target_tier: 2}
+          - {match_id: M1, puuid: a, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, core_set: "A + B", character_id: S, fragment: shell, tier: 1, target_tier: 2}
+          # b: two hops to A + B, and B missed its target
+          - {match_id: M1, puuid: b, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, core_set: "A + B + C", character_id: A, fragment: core, tier: 2, target_tier: 2}
+          - {match_id: M1, puuid: b, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, core_set: "A + B + C", character_id: B, fragment: core, tier: 1, target_tier: 2}
+          - {match_id: M1, puuid: b, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, core_set: "A + B + C", character_id: C, fragment: core, tier: 2, target_tier: 2}
+          - {match_id: M1, puuid: c, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, core_set: "A", character_id: A, fragment: core, tier: 2, target_tier: 2}
+          # d: rare core, a swap of A + B and an extra on A; A + B is more common
+          - {match_id: M1, puuid: d, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, core_set: "A + E", character_id: A, fragment: core, tier: 2, target_tier: 2}
+          - {match_id: M1, puuid: d, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, core_set: "A + E", character_id: E, fragment: core, tier: 2, target_tier: 2}
+          # e: rare core two units away from D; f: shares no unit with a common core
+          - {match_id: M1, puuid: e, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, core_set: "D + E + F", character_id: D, fragment: core, tier: 2, target_tier: 2}
+          - {match_id: M1, puuid: e, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, core_set: "D + E + F", character_id: E, fragment: core, tier: 2, target_tier: 2}
+          - {match_id: M1, puuid: e, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, core_set: "D + E + F", character_id: F, fragment: core, tier: 2, target_tier: 2}
+          - {match_id: M1, puuid: f, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, core_set: "X", character_id: X, fragment: core, tier: 2, target_tier: 2}
+          # g: undetermined; h: no core; i: no common cores in its pattern
+          - {match_id: M1, puuid: g, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: undetermined, core_set: "A + B", character_id: A, fragment: core, tier: 2, target_tier: 2}
+          - {match_id: M1, puuid: h, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, core_set: "", character_id: S, fragment: shell, tier: 2, target_tier: 2}
+          - {match_id: M1, puuid: i, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_9, core_set: "A + B", character_id: A, fragment: core, tier: 2, target_tier: 2}
+      - input: ref('core_parents')
+        rows:
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, core_set: A + B, num_boards: 10, parent_core_set: A + B}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, core_set: A, num_boards: 5, parent_core_set: A + B}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, core_set: A + B + C, num_boards: 4, parent_core_set: A}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, core_set: D, num_boards: 6, parent_core_set: D}
+    expect:
+      rows:
+        - {puuid: a, core_set: A + B, family: A + B, hit_family: true}
+        - {puuid: b, core_set: A + B + C, family: A + B, hit_family: false}
+        - {puuid: c, core_set: A, family: A + B, hit_family: true}
+        - {puuid: d, core_set: A + E, family: A + B, hit_family: true}
 
   - name: board_item_categories_counts_and_lobby
     model: board_item_categories
@@ -952,17 +1001,17 @@ unit_tests:
           - {match_id: PBE1_2, puuid: i, tft_set_number: 19, placement: 8}
       - input: ref('board_families')
         rows:
-          - {match_id: PBE1_1, puuid: a, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, target_star_set: T + X + Y, family: T + X + Y}
-          - {match_id: PBE1_1, puuid: b, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, target_star_set: T + X + Y, family: T + X + Y}
-          - {match_id: PBE1_1, puuid: c, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, target_star_set: T + X + Y, family: T + X + Y}
-          - {match_id: PBE1_1, puuid: d, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, target_star_set: T + X + Y, family: T + X + Y}
+          - {match_id: PBE1_1, puuid: a, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, core_set: T + X + Y, family: T + X + Y}
+          - {match_id: PBE1_1, puuid: b, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, core_set: T + X + Y, family: T + X + Y}
+          - {match_id: PBE1_1, puuid: c, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, core_set: T + X + Y, family: T + X + Y}
+          - {match_id: PBE1_1, puuid: d, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, core_set: T + X + Y, family: T + X + Y}
           # Y swapped for W
-          - {match_id: PBE1_1, puuid: e, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, target_star_set: T + W + X, family: T + X + Y}
-          - {match_id: PBE1_1, puuid: f, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, target_star_set: T + W + X, family: T + X + Y}
+          - {match_id: PBE1_1, puuid: e, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, core_set: T + W + X, family: T + X + Y}
+          - {match_id: PBE1_1, puuid: f, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, core_set: T + W + X, family: T + X + Y}
           # Y missing
-          - {match_id: PBE1_1, puuid: g, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, target_star_set: T + X, family: T + X + Y}
+          - {match_id: PBE1_1, puuid: g, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, core_set: T + X, family: T + X + Y}
           # W added
-          - {match_id: PBE1_1, puuid: h, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, target_star_set: T + W + X + Y, family: T + X + Y}
+          - {match_id: PBE1_1, puuid: h, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, core_set: T + W + X + Y, family: T + X + Y}
       - input: ref('board_cores')
         rows:
           - {match_id: PBE1_1, puuid: a, cap_character_id: Z}
@@ -992,11 +1041,11 @@ unit_tests:
           - {match_id: PBE1_1, puuid: d, tft_set_number: 19, level: 8}
       - input: ref('board_families')
         rows:
-          - {match_id: PBE1_1, puuid: a, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, target_star_set: T + X, family: T + X}
-          - {match_id: PBE1_1, puuid: b, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, target_star_set: T + X, family: T + X}
+          - {match_id: PBE1_1, puuid: a, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, core_set: T + X, family: T + X}
+          - {match_id: PBE1_1, puuid: b, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, core_set: T + X, family: T + X}
           # level 7 has no capped boards, so its S doesn't count against the cap
-          - {match_id: PBE1_1, puuid: c, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, target_star_set: T + X, family: T + X}
-          - {match_id: PBE1_1, puuid: d, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, target_star_set: T + X, family: T + X}
+          - {match_id: PBE1_1, puuid: c, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, core_set: T + X, family: T + X}
+          - {match_id: PBE1_1, puuid: d, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, core_set: T + X, family: T + X}
       - input: ref('board_cores')
         rows:
           - {match_id: PBE1_1, puuid: a, cap_character_id: C}

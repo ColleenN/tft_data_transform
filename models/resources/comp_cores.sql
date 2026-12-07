@@ -1,14 +1,14 @@
 -- The core sets each family plays, per set, channel and patch. A board's core
--- set is its target-star set and its family comes from board_families; the
--- family's most common set is its standard core, and every other set is
--- described by how it differs from it.
+-- set and family come from board_families; the family's most common set is
+-- its standard core, and every other set is described by how it differs
+-- from it.
 
 WITH boards AS (
     SELECT
         families.tft_set_number, families.channel, families.patch, families.leveling_pattern,
         families.family,
-        families.target_star_set AS core_set,
-        SPLIT(families.target_star_set, ' + ') AS core_character_ids,
+        families.core_set,
+        SPLIT(families.core_set, ' + ') AS core_character_ids,
         cores.cap_character_id,
         boards.placement
     FROM            {{ ref('board_families') }} AS families

@@ -11,7 +11,7 @@ WITH boards AS (
     SELECT
         families.match_id, families.puuid, families.tft_set_number, families.channel, families.patch,
         families.leveling_pattern, families.family,
-        families.target_star_set AS core_set, cores.cap_character_id, boards.level
+        families.core_set, cores.cap_character_id, boards.level
     FROM            {{ ref('board_families') }} AS families
         INNER JOIN  {{ ref('board_cores') }} AS cores USING (match_id, puuid)
         INNER JOIN  {{ ref('seed_annotated_boards') }} AS boards USING (match_id, puuid)

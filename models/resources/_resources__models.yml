@@ -286,6 +286,17 @@ models:
           arguments:
             combination_of_columns: [tft_set_number, channel, patch, group_level, group_key, leveling_pattern, resource]
 
+  - name: family_unit_shares
+    description: >
+      How often each unit is fielded on boards that hit their family
+      (board_families), per set, channel, patch, leveling pattern and family.
+      Every fielded unit counts, not only the core. board_share is num_boards
+      over num_family_boards.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [tft_set_number, channel, patch, leveling_pattern, family, character_id]
+
 unit_tests:
   - name: baseline_rounds_fold_thin_and_pve_rounds
     model: baseline_rounds
@@ -1239,3 +1250,24 @@ unit_tests:
         - {group_level: carry, group_key: Y, resource: level, num_pairs: 2, num_pairs_ahead: 0, placed_better_rate: 0.0, placed_better_rate_when_ahead: null}
         - {group_level: family, group_key: T + X, resource: level, num_pairs: 4, num_pairs_ahead: 3, placed_better_rate: 0.75, placed_better_rate_when_ahead: 1.0}
         - {group_level: family, group_key: T + Y, resource: level, num_pairs: 2, num_pairs_ahead: 0, placed_better_rate: 0.0, placed_better_rate_when_ahead: null}
+
+  - name: family_unit_shares_counts_hit_boards
+    model: family_unit_shares
+    given:
+      - input: ref('board_families')
+        rows:
+          - {match_id: M1, puuid: a, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, family: "X", hit_family: true}
+          - {match_id: M1, puuid: b, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, family: "X", hit_family: true}
+          - {match_id: M1, puuid: c, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, family: "X", hit_family: false}
+      - input: ref('unpacked_units')
+        rows:
+          # a fields two copies of X; c missed its family, so Z doesn't count
+          - {match_id: M1, puuid: a, character_id: X, tier: 2}
+          - {match_id: M1, puuid: a, character_id: X, tier: 1}
+          - {match_id: M1, puuid: a, character_id: Y, tier: 1}
+          - {match_id: M1, puuid: b, character_id: X, tier: 2}
+          - {match_id: M1, puuid: c, character_id: Z, tier: 2}
+    expect:
+      rows:
+        - {family: "X", character_id: X, num_boards: 2, num_family_boards: 2, board_share: 1.0}
+        - {family: "X", character_id: Y, num_boards: 1, num_family_boards: 2, board_share: 0.5}

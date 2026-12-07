@@ -134,6 +134,36 @@ models:
           arguments:
             combination_of_columns: [channel, clustering_id, stage, cluster, split_type, split_value]
 
+  - name: metatft_comp_unit_shares
+    description: >
+      How often each unit is on a comp's boards: its matchups at every star
+      level over the comp's matchups, capped at 1 since MetaTFT counts each
+      copy of a unit. character_id is resolved through seed_unit_aliases so
+      it joins against unpacked_units.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [channel, clustering_id, stage, cluster, character_id]
+
+  - name: metatft_family_matches
+    description: >
+      MetaTFT comps (stages in var('metatft_match_stages'), 4 and 5) that look
+      like a comp family. Each clustering is compared with the families of the
+      newest patch with a match played before clustering_created_at, if they
+      have var('metatft_match_min_family_boards') (500) hit boards. similarity
+      is the cosine of family_unit_shares and metatft_comp_unit_shares;
+      core_min_share and core_avg_share say how often the family's core units
+      are on the comp's boards. is_match needs similarity of at least
+      var('metatft_match_min_similarity') (0.85) and every core unit on at
+      least var('metatft_match_min_core_share') (0.6) of the comp's boards. A
+      comp can match more than one family. Rows are every match plus each
+      family's best var('metatft_match_keep_ranks') (3) comps per stage,
+      ranked by similarity times core_avg_share (match_rank).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [channel, clustering_id, tft_set_number, patch, leveling_pattern, family, stage, cluster]
+
 unit_tests:
   - name: metatft_latest_overview_newest_copy_per_clustering
     model: metatft_latest_overview
@@ -361,3 +391,80 @@ unit_tests:
         - {split_type: rank, split_value: DIAMOND, matchup_count: 900}
         - {split_type: rank, split_value: GOLD, matchup_count: 300}
         - {split_type: server, split_value: NA1, matchup_count: 700}
+
+  - name: metatft_comp_unit_shares_resolves_aliases_and_caps
+    model: metatft_comp_unit_shares
+    given:
+      - input: ref('metatft_comps')
+        rows:
+          - {channel: live, set_number: 19, clustering_id: 1, stage: 4, cluster: "0", matchup_count: 100}
+      - input: ref('metatft_comp_units')
+        rows:
+          - {channel: live, clustering_id: 1, stage: 4, cluster: "0", character_id: DA_19_AHRI, star_level: 2, matchup_count: 40}
+          - {channel: live, clustering_id: 1, stage: 4, cluster: "0", character_id: DA_19_AHRI, star_level: 3, matchup_count: 20}
+          # some boards field two copies, so the count passes the comp's
+          - {channel: live, clustering_id: 1, stage: 4, cluster: "0", character_id: DA_AMUMU19, star_level: 1, matchup_count: 90}
+          - {channel: live, clustering_id: 1, stage: 4, cluster: "0", character_id: DA_AMUMU19, star_level: 2, matchup_count: 30}
+      - input: ref('seed_unit_aliases')
+        rows:
+          - {set_num: 19, match_character_id: DA_19_AHRI, character_id: DA_AHRI19}
+    expect:
+      rows:
+        - {character_id: DA_AHRI19, board_share: 0.6}
+        - {character_id: DA_AMUMU19, board_share: 1.0}
+
+  - name: metatft_family_matches_scores_comps_against_their_patch
+    model: metatft_family_matches
+    overrides:
+      vars:
+        metatft_match_min_family_boards: 5
+        metatft_match_keep_ranks: 1
+    given:
+      - input: ref('metatft_comps')
+        rows:
+          - {channel: live, set_number: 19, clustering_id: 1, clustering_created_at: "2026-12-02 00:00:00"}
+          - {channel: live, set_number: 19, clustering_id: 2, clustering_created_at: "2026-12-05 00:00:00"}
+      - input: ref('match_reference_snapshots')
+        rows:
+          - {match_id: M1, tft_set_number: 19, channel: live, patch: "19.1", game_start: "2026-12-01 00:00:00"}
+          - {match_id: M2, tft_set_number: 19, channel: live, patch: "19.1b", game_start: "2026-12-03 00:00:00"}
+      - input: ref('family_unit_shares')
+        rows:
+          - {tft_set_number: 19, channel: live, patch: "19.1", leveling_pattern: fast_8, family: A + B, character_id: A, num_family_boards: 10, board_share: 1.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1", leveling_pattern: fast_8, family: A + B, character_id: B, num_family_boards: 10, board_share: 1.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1", leveling_pattern: fast_8, family: A + B, character_id: S, num_family_boards: 10, board_share: 1.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1", leveling_pattern: fast_8, family: A + B, character_id: T, num_family_boards: 10, board_share: 1.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, family: A + B, character_id: A, num_family_boards: 10, board_share: 1.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, family: A + B, character_id: B, num_family_boards: 10, board_share: 1.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, family: A + B, character_id: S, num_family_boards: 10, board_share: 1.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, family: A + B, character_id: T, num_family_boards: 10, board_share: 1.0}
+          # too few boards to compare
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, family: "A", character_id: A, num_family_boards: 2, board_share: 1.0}
+      - input: ref('metatft_comp_unit_shares')
+        rows:
+          - {channel: live, clustering_id: 1, stage: 5, cluster: "0", character_id: A, board_share: 1.0}
+          - {channel: live, clustering_id: 1, stage: 5, cluster: "0", character_id: B, board_share: 1.0}
+          - {channel: live, clustering_id: 1, stage: 5, cluster: "0", character_id: S, board_share: 1.0}
+          - {channel: live, clustering_id: 1, stage: 5, cluster: "0", character_id: T, board_share: 1.0}
+          - {channel: live, clustering_id: 2, stage: 5, cluster: "0", character_id: A, board_share: 1.0}
+          - {channel: live, clustering_id: 2, stage: 5, cluster: "0", character_id: B, board_share: 1.0}
+          - {channel: live, clustering_id: 2, stage: 5, cluster: "0", character_id: S, board_share: 1.0}
+          - {channel: live, clustering_id: 2, stage: 5, cluster: "0", character_id: T, board_share: 1.0}
+          # a close board without B: ranked second, so not kept
+          - {channel: live, clustering_id: 2, stage: 5, cluster: "1", character_id: A, board_share: 1.0}
+          - {channel: live, clustering_id: 2, stage: 5, cluster: "1", character_id: S, board_share: 1.0}
+          - {channel: live, clustering_id: 2, stage: 5, cluster: "1", character_id: T, board_share: 1.0}
+          - {channel: live, clustering_id: 2, stage: 5, cluster: "1", character_id: U, board_share: 1.0}
+          # every core unit but half the board: kept as the stage's best, not a match
+          - {channel: live, clustering_id: 2, stage: 4, cluster: "0", character_id: A, board_share: 1.0}
+          - {channel: live, clustering_id: 2, stage: 4, cluster: "0", character_id: B, board_share: 1.0}
+          - {channel: live, clustering_id: 2, stage: 4, cluster: "0", character_id: U, board_share: 1.0}
+          - {channel: live, clustering_id: 2, stage: 4, cluster: "0", character_id: V, board_share: 1.0}
+          # outside var('metatft_match_stages')
+          - {channel: live, clustering_id: 2, stage: 2, cluster: "0", character_id: A, board_share: 1.0}
+          - {channel: live, clustering_id: 2, stage: 2, cluster: "0", character_id: B, board_share: 1.0}
+    expect:
+      rows:
+        - {clustering_id: 1, patch: "19.1", family: A + B, stage: 5, cluster: "0", similarity: 1.0, core_min_share: 1.0, match_rank: 1, is_match: true}
+        - {clustering_id: 2, patch: "19.1b", family: A + B, stage: 5, cluster: "0", similarity: 1.0, core_min_share: 1.0, match_rank: 1, is_match: true}
+        - {clustering_id: 2, patch: "19.1b", family: A + B, stage: 4, cluster: "0", similarity: 0.5, core_min_share: 1.0, match_rank: 1, is_match: false}

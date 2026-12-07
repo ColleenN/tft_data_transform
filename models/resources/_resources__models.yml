@@ -131,6 +131,20 @@ models:
           arguments:
             combination_of_columns: [match_id, puuid]
 
+  - name: board_fragments
+    description: >
+      One row per board and fielded shop unit (highest star level if fielded
+      more than once), tagged with its fragment: core (in board_cores'
+      core_set), cap (in cap_set) or shell (anything else). target_tier is
+      the star level the unit aims for on the board's leveling pattern: 3 on
+      a reroll pattern for units costing no more than the pattern's reroll
+      carry (seed_leveling_patterns, up to var('reroll_max_cost')), 2 up to
+      var('two_star_target_max_cost') (5), 1 above that.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [match_id, puuid, character_id]
+
   - name: board_families
     description: >
       Each board's family, from its target_star_set (board_cores). Per set,
@@ -790,6 +804,40 @@ unit_tests:
         - {puuid: b2, leveling_pattern: reroll_5}
         - {puuid: b3, leveling_pattern: reroll_6}
         - {puuid: c1, leveling_pattern: fast_8}
+
+  - name: board_fragments_core_cap_shell
+    model: board_fragments
+    given:
+      - input: ref('board_cores')
+        rows:
+          - {match_id: M1, puuid: a, tft_set_number: 19, leveling_pattern: reroll_7, core_set: A + B, cap_set: E}
+          - {match_id: M1, puuid: b, tft_set_number: 19, leveling_pattern: fast_8, core_set: B, cap_set: ""}
+      - input: ref('match_reference_snapshots')
+        rows:
+          - {match_id: M1, channel: live, patch: "19.1b"}
+      - input: ref('seed_leveling_patterns')
+        rows:
+          - {set_num: 19, carry_cost: 3, leveling_pattern: reroll_7}
+          - {set_num: 19, carry_cost: 4, leveling_pattern: fast_8}
+      - input: ref('seed_annotated_units')
+        rows:
+          - {match_id: M1, puuid: a, character_id: A, tier: 3, rarity: 3, shop_unit: true}
+          - {match_id: M1, puuid: a, character_id: B, tier: 2, rarity: 4, shop_unit: true}
+          # fielded twice: counts once, at its higher star level
+          - {match_id: M1, puuid: a, character_id: C, tier: 1, rarity: 1, shop_unit: true}
+          - {match_id: M1, puuid: a, character_id: C, tier: 2, rarity: 1, shop_unit: true}
+          - {match_id: M1, puuid: a, character_id: E, tier: 1, rarity: 7, shop_unit: true}
+          - {match_id: M1, puuid: a, character_id: T, tier: 1, rarity: 1, shop_unit: false}
+          - {match_id: M1, puuid: b, character_id: A, tier: 2, rarity: 3, shop_unit: true}
+          - {match_id: M1, puuid: b, character_id: B, tier: 2, rarity: 4, shop_unit: true}
+    expect:
+      rows:
+        - {puuid: a, character_id: A, tier: 3, fragment: core, target_tier: 3}
+        - {puuid: a, character_id: B, tier: 2, fragment: core, target_tier: 2}
+        - {puuid: a, character_id: C, tier: 2, fragment: shell, target_tier: 3}
+        - {puuid: a, character_id: E, tier: 1, fragment: cap, target_tier: 1}
+        - {puuid: b, character_id: A, tier: 2, fragment: shell, target_tier: 2}
+        - {puuid: b, character_id: B, tier: 2, fragment: core, target_tier: 2}
 
   - name: board_families_merge_one_unit_variants
     model: board_families

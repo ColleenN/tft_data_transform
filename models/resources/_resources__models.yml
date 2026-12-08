@@ -54,12 +54,12 @@ models:
   - name: board_core_slots
     description: >
       Each board's core and cap, counting full items only (everything but
-      loose components; emblems count). Tanks are units with a tank role;
-      every other unit, fighters included, is a carry. A hero augment's unit
-      (set_hero_augment_units, from the augment or the unit's hero form)
-      holding var('core_min_full_items') or more
-      carry items (crafted from no vest, belt or cloak) is a carry too, since
-      match data doesn't record augments. The cheapest carry
+      loose components; emblems count). Units are identified by unit_id, API
+      name and role together (seed_annotated_units), so a hero augment's unit
+      in its hero form is a unit of its own. Tanks are units whose unit_role
+      is a tank role; every other unit, fighters and hero forms included, is
+      a carry. Each *_character_id column has a *_unit_id beside it, and the
+      sets (core_set, target_star_set, cap_set) join unit_ids. The cheapest carry
       with var('core_min_full_items') (2) or more full items sets the core's
       cost; a carry with that many items that costs more, and at least
       var('cap_min_cost') (4), is a cap, and the cap with the most items is
@@ -81,7 +81,7 @@ models:
       the pattern; Set 19's 7-costs only appear at level 10, on top of
       whatever board got there. Such a board has room for more than one
       cap, so a 7-cost fills cap_character_id only when there's no
-      cheaper cap, and cap_character_ids (joined as cap_set) lists every
+      cheaper cap, and cap_unit_ids (joined as cap_set) lists every
       cap and tank cap. A board whose only itemized carries are 7-costs is
       no_carry. A
       3-star unit costing var('three_star_cap_min_cost') (4) or more with
@@ -91,8 +91,8 @@ models:
       the core, the main unit on each side holds the
       most full items (ties go to star level, then cost) and a second unit
       with var('core_min_full_items') or more is the secondary.
-      core_character_ids lists every core unit with that many items, and
-      core_set joins them into one key. target_star_character_ids (joined
+      core_unit_ids lists every core unit with that many items, and
+      core_set joins them into one key. target_star_unit_ids (joined
       as target_star_set) lists the core units at their target star level
       holding any full item: 3 stars for costs up to var('reroll_max_cost')
       (3), 2 up to var('two_star_target_max_cost') (5), 1 above. It
@@ -105,7 +105,7 @@ models:
       var('reroll_cap_min_cost_gap') (2) below it, so a 1-cost reroll keeps
       reroll_5 when its 3-star 1-cost carry is unitemized. Those cheaper
       carries holding too few items to be core are
-      reroll_support_character_ids, and itemized_leveling_pattern is the
+      reroll_support_unit_ids, and itemized_leveling_pattern is the
       pattern without them; board_cores decides which pattern stands.
       A main carry costing up to that which isn't at 3 stars gives way to
       the cheapest itemized unit at its target star level costing more (a
@@ -123,7 +123,7 @@ models:
     description: >
       board_core_slots with each board's final leveling pattern. A cheaper
       3-star carry holding too few items to be core
-      (reroll_support_character_ids) may have been rerolled, or may be a cheap
+      (reroll_support_unit_ids) may have been rerolled, or may be a cheap
       unit the comp fields anyway that reached 3 stars while the board rolled
       for its pricier carries. Its peers are the boards with the same set,
       channel, patch and itemized_leveling_pattern whose target-star set
@@ -478,12 +478,12 @@ unit_tests:
           - {match_id: PBE1_1, puuid: o, character_id: E, tier: 3, unit_instance_index: 1, num_components: 0}
           - {match_id: PBE1_1, puuid: o, character_id: P, tier: 3, unit_instance_index: 1, num_components: 0}
           - {match_id: PBE1_1, puuid: o, character_id: P, tier: 3, unit_instance_index: 1, num_components: 0}
-          # l: hero tank H holds 2 carry items, so it's the 2-cost core carry and 5-cost G is a cap
+          # l: H is in its hero form (seed_annotated_units), a carry role, so it's the 2-cost core carry and 5-cost G is a cap
           - {match_id: PBE1_1, puuid: l, character_id: H, tier: 3, unit_instance_index: 1, num_components: 0, num_craftables: 1, num_swords: 1, num_bows: 1}
           - {match_id: PBE1_1, puuid: l, character_id: H, tier: 3, unit_instance_index: 1, num_components: 0, num_craftables: 1, num_rods: 1, num_tears: 1}
           - {match_id: PBE1_1, puuid: l, character_id: G, tier: 2, unit_instance_index: 1, num_components: 0}
           - {match_id: PBE1_1, puuid: l, character_id: G, tier: 2, unit_instance_index: 1, num_components: 0}
-          # m: hero tank H holds tank items, so it stays a tank
+          # m: H in its base form is a tank
           - {match_id: PBE1_1, puuid: m, character_id: H, tier: 3, unit_instance_index: 1, num_components: 0, num_craftables: 1, num_vests: 1, num_cloaks: 1}
           - {match_id: PBE1_1, puuid: m, character_id: H, tier: 3, unit_instance_index: 1, num_components: 0, num_craftables: 1, num_swords: 1, num_belts: 1}
           - {match_id: PBE1_1, puuid: m, character_id: G, tier: 2, unit_instance_index: 1, num_components: 0}
@@ -520,59 +520,59 @@ unit_tests:
           - {match_id: PBE1_1, puuid: v, character_id: X, tier: 3, unit_instance_index: 1, num_components: 0}
       - input: ref('seed_annotated_units')
         rows:
-          - {match_id: PBE1_1, puuid: a, character_id: X, tier: 3, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: a, character_id: Y, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_AttackFighter, shop_unit: true}
-          - {match_id: PBE1_1, puuid: a, character_id: W, tier: 2, unit_instance_index: 1, rarity: 2, role: DA_Role_AttackMarksman, shop_unit: true}
-          - {match_id: PBE1_1, puuid: a, character_id: T, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_MagicTank, shop_unit: true}
-          - {match_id: PBE1_1, puuid: a, character_id: S, tier: 1, unit_instance_index: 1, rarity: 5, role: DA_Role_MagicCaster, shop_unit: false}
-          - {match_id: PBE1_1, puuid: b, character_id: Y, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_AttackFighter, shop_unit: true}
-          - {match_id: PBE1_1, puuid: b, character_id: Z, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: b, character_id: U, tier: 1, unit_instance_index: 1, rarity: 5, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: c, character_id: W, tier: 2, unit_instance_index: 1, rarity: 2, role: DA_Role_AttackMarksman, shop_unit: true}
-          - {match_id: PBE1_1, puuid: d, character_id: W, tier: 1, unit_instance_index: 1, rarity: 2, role: DA_Role_AttackMarksman, shop_unit: true}
-          - {match_id: PBE1_1, puuid: e, character_id: V, tier: 1, unit_instance_index: 1, rarity: 6, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: f, character_id: R, tier: 3, unit_instance_index: 1, rarity: 1, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: f, character_id: Q, tier: 2, unit_instance_index: 1, rarity: 2, role: DA_Role_AttackMarksman, shop_unit: true}
-          - {match_id: PBE1_1, puuid: f, character_id: K, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_MagicTank, shop_unit: true}
-          - {match_id: PBE1_1, puuid: j, character_id: AHRI, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: j, character_id: LEONA, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_Tank, shop_unit: true}
-          - {match_id: PBE1_1, puuid: j, character_id: MUNDO, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_Tank, shop_unit: true}
-          - {match_id: PBE1_1, puuid: k, character_id: AHRI, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: k, character_id: MUNDO, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_Tank, shop_unit: true}
-          - {match_id: PBE1_1, puuid: k, character_id: LEONA, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_Tank, shop_unit: true}
-          - {match_id: PBE1_1, puuid: k, character_id: RELL, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_Tank, shop_unit: true}
-          - {match_id: PBE1_1, puuid: g, character_id: P, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: g, character_id: O, tier: 3, unit_instance_index: 1, rarity: 1, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: h, character_id: P, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: h, character_id: O, tier: 3, unit_instance_index: 1, rarity: 1, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: i, character_id: P, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: i, character_id: O, tier: 2, unit_instance_index: 1, rarity: 1, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: n, character_id: E, tier: 3, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicAssassin, shop_unit: true}
-          - {match_id: PBE1_1, puuid: n, character_id: O, tier: 3, unit_instance_index: 1, rarity: 1, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: n, character_id: P, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: n, character_id: D, tier: 3, unit_instance_index: 1, rarity: 3, role: DA_Role_AttackTank, shop_unit: true}
-          - {match_id: PBE1_1, puuid: n, character_id: B, tier: 2, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicTank, shop_unit: true}
-          - {match_id: PBE1_1, puuid: o, character_id: E, tier: 3, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicAssassin, shop_unit: true}
-          - {match_id: PBE1_1, puuid: o, character_id: P, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: l, character_id: H, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_AttackTank, shop_unit: true}
-          - {match_id: PBE1_1, puuid: l, character_id: G, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: m, character_id: H, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_AttackTank, shop_unit: true}
-          - {match_id: PBE1_1, puuid: m, character_id: G, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: p, character_id: M, tier: 2, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: p, character_id: L, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_Tank, shop_unit: true}
-          - {match_id: PBE1_1, puuid: q, character_id: M, tier: 2, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: q, character_id: L, tier: 1, unit_instance_index: 1, rarity: 4, role: DA_Role_Tank, shop_unit: true}
-          - {match_id: PBE1_1, puuid: r, character_id: P, tier: 2, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: r, character_id: L, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_Tank, shop_unit: true}
-          - {match_id: PBE1_1, puuid: r, character_id: N, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_Tank, shop_unit: true}
-          - {match_id: PBE1_1, puuid: s, character_id: P, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: s, character_id: O, tier: 3, unit_instance_index: 1, rarity: 1, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: t, character_id: Y, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_AttackFighter, shop_unit: true}
-          - {match_id: PBE1_1, puuid: t, character_id: O, tier: 3, unit_instance_index: 1, rarity: 1, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: u, character_id: P, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: u, character_id: F, tier: 3, unit_instance_index: 1, rarity: 1, role: DA_Role_Tank, shop_unit: true}
-          - {match_id: PBE1_1, puuid: v, character_id: X, tier: 3, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: PBE1_1, puuid: v, character_id: O, tier: 3, unit_instance_index: 1, rarity: 1, role: DA_Role_MagicCaster, shop_unit: true}
+          - {match_id: PBE1_1, puuid: a, character_id: X, tier: 3, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: X, shop_unit: true}
+          - {match_id: PBE1_1, puuid: a, character_id: Y, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_AttackFighter, unit_role: DA_Role_AttackFighter, unit_id: Y, shop_unit: true}
+          - {match_id: PBE1_1, puuid: a, character_id: W, tier: 2, unit_instance_index: 1, rarity: 2, role: DA_Role_AttackMarksman, unit_role: DA_Role_AttackMarksman, unit_id: W, shop_unit: true}
+          - {match_id: PBE1_1, puuid: a, character_id: T, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_MagicTank, unit_role: DA_Role_MagicTank, unit_id: T, shop_unit: true}
+          - {match_id: PBE1_1, puuid: a, character_id: S, tier: 1, unit_instance_index: 1, rarity: 5, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: S, shop_unit: false}
+          - {match_id: PBE1_1, puuid: b, character_id: Y, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_AttackFighter, unit_role: DA_Role_AttackFighter, unit_id: Y, shop_unit: true}
+          - {match_id: PBE1_1, puuid: b, character_id: Z, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: Z, shop_unit: true}
+          - {match_id: PBE1_1, puuid: b, character_id: U, tier: 1, unit_instance_index: 1, rarity: 5, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: U, shop_unit: true}
+          - {match_id: PBE1_1, puuid: c, character_id: W, tier: 2, unit_instance_index: 1, rarity: 2, role: DA_Role_AttackMarksman, unit_role: DA_Role_AttackMarksman, unit_id: W, shop_unit: true}
+          - {match_id: PBE1_1, puuid: d, character_id: W, tier: 1, unit_instance_index: 1, rarity: 2, role: DA_Role_AttackMarksman, unit_role: DA_Role_AttackMarksman, unit_id: W, shop_unit: true}
+          - {match_id: PBE1_1, puuid: e, character_id: V, tier: 1, unit_instance_index: 1, rarity: 6, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: V, shop_unit: true}
+          - {match_id: PBE1_1, puuid: f, character_id: R, tier: 3, unit_instance_index: 1, rarity: 1, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: R, shop_unit: true}
+          - {match_id: PBE1_1, puuid: f, character_id: Q, tier: 2, unit_instance_index: 1, rarity: 2, role: DA_Role_AttackMarksman, unit_role: DA_Role_AttackMarksman, unit_id: Q, shop_unit: true}
+          - {match_id: PBE1_1, puuid: f, character_id: K, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_MagicTank, unit_role: DA_Role_MagicTank, unit_id: K, shop_unit: true}
+          - {match_id: PBE1_1, puuid: j, character_id: AHRI, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: AHRI, shop_unit: true}
+          - {match_id: PBE1_1, puuid: j, character_id: LEONA, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_Tank, unit_role: DA_Role_Tank, unit_id: LEONA, shop_unit: true}
+          - {match_id: PBE1_1, puuid: j, character_id: MUNDO, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_Tank, unit_role: DA_Role_Tank, unit_id: MUNDO, shop_unit: true}
+          - {match_id: PBE1_1, puuid: k, character_id: AHRI, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: AHRI, shop_unit: true}
+          - {match_id: PBE1_1, puuid: k, character_id: MUNDO, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_Tank, unit_role: DA_Role_Tank, unit_id: MUNDO, shop_unit: true}
+          - {match_id: PBE1_1, puuid: k, character_id: LEONA, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_Tank, unit_role: DA_Role_Tank, unit_id: LEONA, shop_unit: true}
+          - {match_id: PBE1_1, puuid: k, character_id: RELL, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_Tank, unit_role: DA_Role_Tank, unit_id: RELL, shop_unit: true}
+          - {match_id: PBE1_1, puuid: g, character_id: P, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: P, shop_unit: true}
+          - {match_id: PBE1_1, puuid: g, character_id: O, tier: 3, unit_instance_index: 1, rarity: 1, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: O, shop_unit: true}
+          - {match_id: PBE1_1, puuid: h, character_id: P, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: P, shop_unit: true}
+          - {match_id: PBE1_1, puuid: h, character_id: O, tier: 3, unit_instance_index: 1, rarity: 1, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: O, shop_unit: true}
+          - {match_id: PBE1_1, puuid: i, character_id: P, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: P, shop_unit: true}
+          - {match_id: PBE1_1, puuid: i, character_id: O, tier: 2, unit_instance_index: 1, rarity: 1, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: O, shop_unit: true}
+          - {match_id: PBE1_1, puuid: n, character_id: E, tier: 3, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicAssassin, unit_role: DA_Role_MagicAssassin, unit_id: E, shop_unit: true}
+          - {match_id: PBE1_1, puuid: n, character_id: O, tier: 3, unit_instance_index: 1, rarity: 1, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: O, shop_unit: true}
+          - {match_id: PBE1_1, puuid: n, character_id: P, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: P, shop_unit: true}
+          - {match_id: PBE1_1, puuid: n, character_id: D, tier: 3, unit_instance_index: 1, rarity: 3, role: DA_Role_AttackTank, unit_role: DA_Role_AttackTank, unit_id: D, shop_unit: true}
+          - {match_id: PBE1_1, puuid: n, character_id: B, tier: 2, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicTank, unit_role: DA_Role_MagicTank, unit_id: B, shop_unit: true}
+          - {match_id: PBE1_1, puuid: o, character_id: E, tier: 3, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicAssassin, unit_role: DA_Role_MagicAssassin, unit_id: E, shop_unit: true}
+          - {match_id: PBE1_1, puuid: o, character_id: P, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: P, shop_unit: true}
+          - {match_id: PBE1_1, puuid: l, character_id: H, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_AttackTank, unit_role: DA_Role_AttackFighter, unit_id: H_HERO, shop_unit: true}
+          - {match_id: PBE1_1, puuid: l, character_id: G, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: G, shop_unit: true}
+          - {match_id: PBE1_1, puuid: m, character_id: H, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_AttackTank, unit_role: DA_Role_AttackTank, unit_id: H, shop_unit: true}
+          - {match_id: PBE1_1, puuid: m, character_id: G, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: G, shop_unit: true}
+          - {match_id: PBE1_1, puuid: p, character_id: M, tier: 2, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: M, shop_unit: true}
+          - {match_id: PBE1_1, puuid: p, character_id: L, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_Tank, unit_role: DA_Role_Tank, unit_id: L, shop_unit: true}
+          - {match_id: PBE1_1, puuid: q, character_id: M, tier: 2, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: M, shop_unit: true}
+          - {match_id: PBE1_1, puuid: q, character_id: L, tier: 1, unit_instance_index: 1, rarity: 4, role: DA_Role_Tank, unit_role: DA_Role_Tank, unit_id: L, shop_unit: true}
+          - {match_id: PBE1_1, puuid: r, character_id: P, tier: 2, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: P, shop_unit: true}
+          - {match_id: PBE1_1, puuid: r, character_id: L, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_Tank, unit_role: DA_Role_Tank, unit_id: L, shop_unit: true}
+          - {match_id: PBE1_1, puuid: r, character_id: N, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_Tank, unit_role: DA_Role_Tank, unit_id: N, shop_unit: true}
+          - {match_id: PBE1_1, puuid: s, character_id: P, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: P, shop_unit: true}
+          - {match_id: PBE1_1, puuid: s, character_id: O, tier: 3, unit_instance_index: 1, rarity: 1, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: O, shop_unit: true}
+          - {match_id: PBE1_1, puuid: t, character_id: Y, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_AttackFighter, unit_role: DA_Role_AttackFighter, unit_id: Y, shop_unit: true}
+          - {match_id: PBE1_1, puuid: t, character_id: O, tier: 3, unit_instance_index: 1, rarity: 1, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: O, shop_unit: true}
+          - {match_id: PBE1_1, puuid: u, character_id: P, tier: 3, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: P, shop_unit: true}
+          - {match_id: PBE1_1, puuid: u, character_id: F, tier: 3, unit_instance_index: 1, rarity: 1, role: DA_Role_Tank, unit_role: DA_Role_Tank, unit_id: F, shop_unit: true}
+          - {match_id: PBE1_1, puuid: v, character_id: X, tier: 3, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: X, shop_unit: true}
+          - {match_id: PBE1_1, puuid: v, character_id: O, tier: 3, unit_instance_index: 1, rarity: 1, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: O, shop_unit: true}
       - input: ref('seed_annotated_boards')
         rows:
           - {match_id: PBE1_1, puuid: a, tft_set_number: 19, last_round: 26}
@@ -597,10 +597,6 @@ unit_tests:
           - {match_id: PBE1_1, puuid: t, tft_set_number: 19, last_round: 26}
           - {match_id: PBE1_1, puuid: u, tft_set_number: 19, last_round: 26}
           - {match_id: PBE1_1, puuid: v, tft_set_number: 19, last_round: 26}
-      - input: ref('set_hero_augment_units')
-        rows:
-          - {source_object: a.gz, set_num: 19, api_name: H, augment_api_name: H_HEROAUGMENT, hero_form_api_name: null}
-          - {source_object: b.gz, set_num: 19, api_name: H, augment_api_name: H_HEROAUGMENT, hero_form_api_name: null}
       - input: ref('seed_round_schedule')
         rows:
           - {set_num: 19, round_num: 14, stage: 3}
@@ -625,7 +621,7 @@ unit_tests:
         - {puuid: i, main_carry_character_id: P, secondary_carry_character_id: O, main_tank_character_id: null, core_set: O + P, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_6, itemized_leveling_pattern: reroll_6, target_star_set: "P"}
         - {puuid: j, main_carry_character_id: AHRI, secondary_carry_character_id: null, main_tank_character_id: LEONA, core_set: AHRI + LEONA, cap_character_id: null, cap_full_items: null, tank_cap_character_id: MUNDO, leveling_pattern: fast_8, itemized_leveling_pattern: fast_8, target_star_set: "AHRI + LEONA"}
         - {puuid: k, main_carry_character_id: AHRI, secondary_carry_character_id: null, main_tank_character_id: LEONA, core_set: AHRI, cap_character_id: null, cap_full_items: null, tank_cap_character_id: MUNDO, leveling_pattern: fast_8, itemized_leveling_pattern: fast_8, target_star_set: "AHRI"}
-        - {puuid: l, main_carry_character_id: H, secondary_carry_character_id: null, main_tank_character_id: null, core_set: H, cap_character_id: G, cap_full_items: 2, tank_cap_character_id: null, leveling_pattern: reroll_6, itemized_leveling_pattern: reroll_6, target_star_set: "H"}
+        - {puuid: l, main_carry_character_id: H, secondary_carry_character_id: null, main_tank_character_id: null, core_set: H_HERO, cap_character_id: G, cap_full_items: 2, tank_cap_character_id: null, leveling_pattern: reroll_6, itemized_leveling_pattern: reroll_6, target_star_set: "H_HERO"}
         - {puuid: n, main_carry_character_id: P, secondary_carry_character_id: O, main_tank_character_id: B, core_set: B + O + P, cap_character_id: E, cap_full_items: 3, tank_cap_character_id: D, leveling_pattern: reroll_5, itemized_leveling_pattern: reroll_5, target_star_set: "O + P"}
         - {puuid: o, main_carry_character_id: E, secondary_carry_character_id: P, main_tank_character_id: null, core_set: E + P, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: reroll_6, itemized_leveling_pattern: reroll_6, target_star_set: "E + P"}
         - {puuid: m, main_carry_character_id: G, secondary_carry_character_id: null, main_tank_character_id: H, core_set: G + H, cap_character_id: null, cap_full_items: null, tank_cap_character_id: null, leveling_pattern: fast_9, itemized_leveling_pattern: fast_9, target_star_set: "G + H"}
@@ -662,21 +658,18 @@ unit_tests:
           - {match_id: LIVE1_1, puuid: c, character_id: K, tier: 2, unit_instance_index: 1, num_components: 0}
       - input: ref('seed_annotated_units')
         rows:
-          - {match_id: LIVE1_1, puuid: a, character_id: B, tier: 2, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: LIVE1_1, puuid: a, character_id: K, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_AttackCaster, shop_unit: true}
-          - {match_id: LIVE1_1, puuid: b, character_id: B, tier: 2, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: LIVE1_1, puuid: b, character_id: K, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_AttackCaster, shop_unit: true}
-          - {match_id: LIVE1_1, puuid: b, character_id: Z, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_AttackCaster, shop_unit: true}
-          - {match_id: LIVE1_1, puuid: c, character_id: B, tier: 3, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: LIVE1_1, puuid: c, character_id: K, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_AttackCaster, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: a, character_id: B, tier: 2, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: B, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: a, character_id: K, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_AttackCaster, unit_role: DA_Role_AttackCaster, unit_id: K, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: b, character_id: B, tier: 2, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: B, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: b, character_id: K, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_AttackCaster, unit_role: DA_Role_AttackCaster, unit_id: K, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: b, character_id: Z, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_AttackCaster, unit_role: DA_Role_AttackCaster, unit_id: Z, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: c, character_id: B, tier: 3, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: B, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: c, character_id: K, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_AttackCaster, unit_role: DA_Role_AttackCaster, unit_id: K, shop_unit: true}
       - input: ref('seed_annotated_boards')
         rows:
           - {match_id: LIVE1_1, puuid: a, tft_set_number: 19, last_round: 40}
           - {match_id: LIVE1_1, puuid: b, tft_set_number: 19, last_round: 40}
           - {match_id: LIVE1_1, puuid: c, tft_set_number: 19, last_round: 40}
-      - input: ref('set_hero_augment_units')
-        rows:
-          - {source_object: a.gz, set_num: 19, api_name: H, augment_api_name: H_HEROAUGMENT, hero_form_api_name: null}
       - input: ref('seed_round_schedule')
         rows:
           - {set_num: 19, round_num: 40, stage: 7}
@@ -723,16 +716,16 @@ unit_tests:
           - {match_id: LIVE1_1, puuid: e, character_id: SONA, tier: 1, unit_instance_index: 1, num_components: 0}
       - input: ref('seed_annotated_units')
         rows:
-          - {match_id: LIVE1_1, puuid: a, character_id: A, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: LIVE1_1, puuid: a, character_id: SONA, tier: 1, unit_instance_index: 1, rarity: 7, role: DA_Role_MagicSpecialist, shop_unit: true}
-          - {match_id: LIVE1_1, puuid: b, character_id: SONA, tier: 1, unit_instance_index: 1, rarity: 7, role: DA_Role_MagicSpecialist, shop_unit: true}
-          - {match_id: LIVE1_1, puuid: b, character_id: P, tier: 2, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: LIVE1_1, puuid: c, character_id: A, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: LIVE1_1, puuid: c, character_id: BIGTANK, tier: 1, unit_instance_index: 1, rarity: 7, role: DA_Role_Tank, shop_unit: true}
-          - {match_id: LIVE1_1, puuid: d, character_id: A, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: LIVE1_1, puuid: d, character_id: Z, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_MagicCaster, shop_unit: true}
-          - {match_id: LIVE1_1, puuid: d, character_id: SONA, tier: 1, unit_instance_index: 1, rarity: 7, role: DA_Role_MagicSpecialist, shop_unit: true}
-          - {match_id: LIVE1_1, puuid: e, character_id: SONA, tier: 1, unit_instance_index: 1, rarity: 7, role: DA_Role_MagicSpecialist, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: a, character_id: A, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: A, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: a, character_id: SONA, tier: 1, unit_instance_index: 1, rarity: 7, role: DA_Role_MagicSpecialist, unit_role: DA_Role_MagicSpecialist, unit_id: SONA, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: b, character_id: SONA, tier: 1, unit_instance_index: 1, rarity: 7, role: DA_Role_MagicSpecialist, unit_role: DA_Role_MagicSpecialist, unit_id: SONA, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: b, character_id: P, tier: 2, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: P, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: c, character_id: A, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: A, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: c, character_id: BIGTANK, tier: 1, unit_instance_index: 1, rarity: 7, role: DA_Role_Tank, unit_role: DA_Role_Tank, unit_id: BIGTANK, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: d, character_id: A, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: A, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: d, character_id: Z, tier: 2, unit_instance_index: 1, rarity: 5, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: Z, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: d, character_id: SONA, tier: 1, unit_instance_index: 1, rarity: 7, role: DA_Role_MagicSpecialist, unit_role: DA_Role_MagicSpecialist, unit_id: SONA, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: e, character_id: SONA, tier: 1, unit_instance_index: 1, rarity: 7, role: DA_Role_MagicSpecialist, unit_role: DA_Role_MagicSpecialist, unit_id: SONA, shop_unit: true}
       - input: ref('seed_annotated_boards')
         rows:
           - {match_id: LIVE1_1, puuid: a, tft_set_number: 19, last_round: 40}
@@ -740,9 +733,6 @@ unit_tests:
           - {match_id: LIVE1_1, puuid: c, tft_set_number: 19, last_round: 40}
           - {match_id: LIVE1_1, puuid: d, tft_set_number: 19, last_round: 40}
           - {match_id: LIVE1_1, puuid: e, tft_set_number: 19, last_round: 40}
-      - input: ref('set_hero_augment_units')
-        rows:
-          - {source_object: a.gz, set_num: 19, api_name: H, augment_api_name: H_HEROAUGMENT, hero_form_api_name: null}
       - input: ref('seed_round_schedule')
         rows:
           - {set_num: 19, round_num: 40, stage: 7}
@@ -776,13 +766,13 @@ unit_tests:
             CAST(NULL AS STRING) AS main_tank_character_id, CAST(NULL AS INT64) AS main_tank_cost,
             CAST(NULL AS INT64) AS main_tank_tier, CAST(NULL AS INT64) AS main_tank_full_items,
             CAST(NULL AS STRING) AS secondary_tank_character_id,
-            CAST(NULL AS INT64) AS secondary_tank_full_items, ARRAY<STRING>[] AS core_character_ids,
-            CAST(NULL AS STRING) AS core_set, ARRAY<STRING>['A1', 'A2'] AS target_star_character_ids,
+            CAST(NULL AS INT64) AS secondary_tank_full_items, ARRAY<STRING>[] AS core_unit_ids,
+            CAST(NULL AS STRING) AS core_set, ARRAY<STRING>['A1', 'A2'] AS target_star_unit_ids,
             'A1 + A2' AS target_star_set, CAST(NULL AS STRING) AS cap_character_id,
             CAST(NULL AS INT64) AS cap_cost, CAST(NULL AS INT64) AS cap_tier,
             CAST(NULL AS INT64) AS cap_full_items, CAST(NULL AS STRING) AS tank_cap_character_id,
             CAST(NULL AS INT64) AS tank_cap_cost, CAST(NULL AS INT64) AS tank_cap_tier,
-            CAST(NULL AS INT64) AS tank_cap_full_items, ARRAY<STRING>[] AS reroll_support_character_ids,
+            CAST(NULL AS INT64) AS tank_cap_full_items, ARRAY<STRING>[] AS reroll_support_unit_ids,
             'reroll_6' AS itemized_leveling_pattern, 'reroll_6' AS leveling_pattern
           UNION ALL
           SELECT 'M1', 'p2', 19, CAST(NULL AS STRING), CAST(NULL AS INT64), CAST(NULL AS INT64),
@@ -845,10 +835,10 @@ unit_tests:
           - {match_id: M1, channel: live, patch: "19.1b"}
       - input: ref('seed_annotated_units')
         rows:
-          - {match_id: M1, puuid: p1, character_id: Z, tier: 2, shop_unit: true}
-          - {match_id: M1, puuid: p4, character_id: Z, tier: 3, shop_unit: true}
-          - {match_id: M1, puuid: b1, character_id: Y, tier: 3, shop_unit: true}
-          - {match_id: M1, puuid: b2, character_id: Y, tier: 3, shop_unit: true}
+          - {match_id: M1, puuid: p1, character_id: Z, unit_id: Z, tier: 2, shop_unit: true}
+          - {match_id: M1, puuid: p4, character_id: Z, unit_id: Z, tier: 3, shop_unit: true}
+          - {match_id: M1, puuid: b1, character_id: Y, unit_id: Y, tier: 3, shop_unit: true}
+          - {match_id: M1, puuid: b2, character_id: Y, unit_id: Y, tier: 3, shop_unit: true}
     expect:
       rows:
         - {puuid: p1, leveling_pattern: reroll_6}

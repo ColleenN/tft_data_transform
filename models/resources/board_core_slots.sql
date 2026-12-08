@@ -1,9 +1,9 @@
 -- A board's units split into its core and its cap, counting full items only
--- (everything but loose components; emblems count). A unit is a tank when its
--- role is a tank role, and a carry otherwise, fighters included. Hero
--- augments turn some tanks into carries, and match data doesn't record
--- augments, so a hero augment's unit holding var('core_min_full_items') or
--- more carry items (crafted from no vest, belt or cloak) counts as a carry.
+-- (everything but loose components; emblems count). Units are identified by
+-- unit_id, API name and role together, so a hero augment's unit in its hero
+-- form (seed_annotated_units) is a different unit from its base form. A unit
+-- is a tank when its unit_role is a tank role, and a carry otherwise,
+-- fighters and hero forms included.
 --
 -- Comps have a core, plus carries they cap with when they have the resources
 -- to spare. Caps cost more than the core, so the cheapest carry with at least
@@ -33,7 +33,7 @@
 -- whatever it holds, and never sets the core's cost or the pattern: it sits on
 -- top of whatever board got that far. A board at that level has room for more
 -- than one cap, so it fills the cap slot only when the board has no cheaper
--- cap, and cap_character_ids lists every cap and tank cap.
+-- cap, and cap_unit_ids lists every cap and tank cap.
 -- A 3-star unit costing var('three_star_cap_min_cost') or more with that many
 -- items is a cap too, usually on fast 8 and 9 boards, where it's most often
 -- the core's own main carry or tank. It stays in the core and also fills the
@@ -52,7 +52,7 @@
 -- carry got there first. Only costs under var('reroll_cap_min_cost_gap')
 -- below the reroll carry count, since costs further apart aren't rerolled
 -- together. A cheap unit already on the board can also reach 3 stars along
--- the way, so these units are listed (reroll_support_character_ids) with
+-- the way, so these units are listed (reroll_support_unit_ids) with
 -- the pattern the itemized carries alone give (itemized_leveling_pattern),
 -- and board_cores decides which pattern the board keeps.
 -- A main carry costing up to var('reroll_max_cost') that isn't at 3 stars
@@ -75,37 +75,18 @@
 WITH unit_items AS (
     SELECT
         match_id, puuid, character_id, tier, unit_instance_index,
-        COUNTIF(IFNULL(num_components, 0) = 0) AS full_items,
-        COUNTIF(
-            IFNULL(num_craftables, 0) = 1
-            AND IFNULL(num_components, 0) = 0
-            AND IFNULL(num_vests, 0) + IFNULL(num_belts, 0) + IFNULL(num_cloaks, 0) = 0
-            AND IFNULL(num_pans, 0) + IFNULL(num_spats, 0) = 0
-        ) AS carry_items
+        COUNTIF(IFNULL(num_components, 0) = 0) AS full_items
     FROM {{ ref('seed_annotated_unit_items') }}
     GROUP BY match_id, puuid, character_id, tier, unit_instance_index
 ),
 
-hero_units AS (
-    SELECT DISTINCT set_num, api_name
-    FROM {{ ref('set_hero_augment_units') }}
-),
-
 itemized_units AS (
     SELECT
-        units.match_id, units.puuid, units.character_id, units.tier, units.rarity AS cost,
+        units.match_id, units.puuid, units.character_id, units.unit_id, units.tier, units.rarity AS cost,
         unit_items.full_items,
-        IF(
-            units.role LIKE '%Tank%'
-            AND NOT (hero_units.api_name IS NOT NULL AND unit_items.carry_items >= {{ core_min_full_items }}),
-            'tank', 'carry'
-        ) AS side
+        IF(IFNULL(units.unit_role, '') LIKE '%Tank%', 'tank', 'carry') AS side
     FROM            {{ ref('seed_annotated_units') }} AS units
         INNER JOIN  unit_items USING (match_id, puuid, character_id, tier, unit_instance_index)
-        INNER JOIN  {{ ref('seed_annotated_boards') }} AS boards USING (match_id, puuid)
-        LEFT JOIN   hero_units
-            ON hero_units.set_num = boards.tft_set_number
-            AND hero_units.api_name = units.character_id
     WHERE units.shop_unit AND unit_items.full_items > 0
 ),
 
@@ -126,15 +107,15 @@ core_costs AS (
         LEAST(itemized_core_costs.reroll_cost, IFNULL(MIN(units.rarity), itemized_core_costs.reroll_cost))
             AS reroll_cost,
         ARRAY_AGG(
-            DISTINCT IF(units.rarity < itemized_core_costs.reroll_cost, units.character_id, NULL) IGNORE NULLS
-        ) AS reroll_support_character_ids
+            DISTINCT IF(units.rarity < itemized_core_costs.reroll_cost, units.unit_id, NULL) IGNORE NULLS
+        ) AS reroll_support_unit_ids
     FROM            itemized_core_costs
         LEFT JOIN   {{ ref('seed_annotated_units') }} AS units
             ON units.match_id = itemized_core_costs.match_id
             AND units.puuid = itemized_core_costs.puuid
             AND units.shop_unit
             AND units.tier >= 3
-            AND units.role NOT LIKE '%Tank%'
+            AND IFNULL(units.unit_role, '') NOT LIKE '%Tank%'
             AND units.rarity > itemized_core_costs.reroll_cost - {{ var('reroll_cap_min_cost_gap', 2) }}
     GROUP BY
         itemized_core_costs.match_id, itemized_core_costs.puuid,
@@ -190,8 +171,8 @@ slotted_units AS (
                 WHEN itemized_units.cost <= {{ var('two_star_target_max_cost', 5) }} THEN 2
                 ELSE 1
             END,
-            itemized_units.character_id, NULL
-        ) AS target_star_character_id
+            itemized_units.unit_id, NULL
+        ) AS target_star_unit_id
     FROM            itemized_units
         LEFT JOIN   core_costs USING (match_id, puuid)
         LEFT JOIN   pattern_costs USING (match_id, puuid)
@@ -201,8 +182,8 @@ ranked AS (
     SELECT
         match_id, puuid, slot,
         ARRAY_AGG(
-            STRUCT(character_id, cost, tier, full_items)
-            ORDER BY full_items DESC, tier DESC, cost DESC, character_id
+            STRUCT(character_id, unit_id, cost, tier, full_items)
+            ORDER BY full_items DESC, tier DESC, cost DESC, unit_id
             LIMIT 2
         ) AS top_units
     FROM slotted_units
@@ -213,11 +194,11 @@ core_units AS (
     SELECT
         match_id, puuid,
         ARRAY_AGG(
-            IF(full_items >= {{ core_min_full_items }}, character_id, NULL) IGNORE NULLS
-            ORDER BY character_id
-        ) AS core_character_ids,
-        ARRAY_AGG(DISTINCT target_star_character_id IGNORE NULLS ORDER BY target_star_character_id)
-            AS target_star_character_ids
+            IF(full_items >= {{ core_min_full_items }}, unit_id, NULL) IGNORE NULLS
+            ORDER BY unit_id
+        ) AS core_unit_ids,
+        ARRAY_AGG(DISTINCT target_star_unit_id IGNORE NULLS ORDER BY target_star_unit_id)
+            AS target_star_unit_ids
     FROM slotted_units
     WHERE slot IN ('carry', 'tank')
     GROUP BY match_id, puuid
@@ -227,13 +208,13 @@ unitemized_tanks AS (
     SELECT
         units.match_id, units.puuid,
         ARRAY_AGG(
-            STRUCT(units.character_id, units.rarity AS cost, units.tier, 0 AS full_items)
-            ORDER BY units.tier DESC, units.rarity DESC, units.character_id
+            STRUCT(units.character_id, units.unit_id, units.rarity AS cost, units.tier, 0 AS full_items)
+            ORDER BY units.tier DESC, units.rarity DESC, units.unit_id
             LIMIT 1
         ) AS top_units
     FROM            {{ ref('seed_annotated_units') }} AS units
         LEFT JOIN   itemized_units USING (match_id, puuid, character_id, tier)
-    WHERE units.shop_unit AND units.role LIKE '%Tank%' AND itemized_units.match_id IS NULL
+    WHERE units.shop_unit AND IFNULL(units.unit_role, '') LIKE '%Tank%' AND itemized_units.match_id IS NULL
         AND units.rarity < {{ var('tank_cap_min_cost', 5) }}
     GROUP BY units.match_id, units.puuid
 ),
@@ -262,8 +243,8 @@ cap_slots AS (
             WHEN three_star_cap THEN IF(side = 'tank', 'tank_cap', 'cap')
         END AS cap_slot,
         ARRAY_AGG(
-            STRUCT(character_id, cost, tier, full_items)
-            ORDER BY three_star_cap DESC, cost >= {{ always_cap_min_cost }}, full_items DESC, tier DESC, cost DESC, character_id
+            STRUCT(character_id, unit_id, cost, tier, full_items)
+            ORDER BY three_star_cap DESC, cost >= {{ always_cap_min_cost }}, full_items DESC, tier DESC, cost DESC, unit_id
             LIMIT 1
         ) AS top_units
     FROM slotted_units
@@ -272,7 +253,7 @@ cap_slots AS (
 ),
 
 all_caps AS (
-    SELECT match_id, puuid, ARRAY_AGG(DISTINCT character_id ORDER BY character_id) AS cap_character_ids
+    SELECT match_id, puuid, ARRAY_AGG(DISTINCT unit_id ORDER BY unit_id) AS cap_unit_ids
     FROM slotted_units
     WHERE slot IN ('cap', 'tank_cap') OR three_star_cap
     GROUP BY match_id, puuid
@@ -287,29 +268,34 @@ SELECT
     boards.tft_set_number,
     {% for side in ['carry', 'tank'] %}
     {{ side }}_units.top_units[SAFE_OFFSET(0)].character_id AS main_{{ side }}_character_id,
+    {{ side }}_units.top_units[SAFE_OFFSET(0)].unit_id AS main_{{ side }}_unit_id,
     {{ side }}_units.top_units[SAFE_OFFSET(0)].cost AS main_{{ side }}_cost,
     {{ side }}_units.top_units[SAFE_OFFSET(0)].tier AS main_{{ side }}_tier,
     {{ side }}_units.top_units[SAFE_OFFSET(0)].full_items AS main_{{ side }}_full_items,
     IF({{ side }}_units.top_units[SAFE_OFFSET(1)].full_items >= {{ core_min_full_items }},
         {{ side }}_units.top_units[SAFE_OFFSET(1)].character_id, NULL) AS secondary_{{ side }}_character_id,
     IF({{ side }}_units.top_units[SAFE_OFFSET(1)].full_items >= {{ core_min_full_items }},
+        {{ side }}_units.top_units[SAFE_OFFSET(1)].unit_id, NULL) AS secondary_{{ side }}_unit_id,
+    IF({{ side }}_units.top_units[SAFE_OFFSET(1)].full_items >= {{ core_min_full_items }},
         {{ side }}_units.top_units[SAFE_OFFSET(1)].full_items, NULL) AS secondary_{{ side }}_full_items,
     {% endfor %}
-    IFNULL(core_units.core_character_ids, []) AS core_character_ids,
-    ARRAY_TO_STRING(IFNULL(core_units.core_character_ids, []), ' + ') AS core_set,
-    IFNULL(core_units.target_star_character_ids, []) AS target_star_character_ids,
-    ARRAY_TO_STRING(IFNULL(core_units.target_star_character_ids, []), ' + ') AS target_star_set,
+    IFNULL(core_units.core_unit_ids, []) AS core_unit_ids,
+    ARRAY_TO_STRING(IFNULL(core_units.core_unit_ids, []), ' + ') AS core_set,
+    IFNULL(core_units.target_star_unit_ids, []) AS target_star_unit_ids,
+    ARRAY_TO_STRING(IFNULL(core_units.target_star_unit_ids, []), ' + ') AS target_star_set,
     cap_units.top_units[SAFE_OFFSET(0)].character_id AS cap_character_id,
+    cap_units.top_units[SAFE_OFFSET(0)].unit_id AS cap_unit_id,
     cap_units.top_units[SAFE_OFFSET(0)].cost AS cap_cost,
     cap_units.top_units[SAFE_OFFSET(0)].tier AS cap_tier,
     cap_units.top_units[SAFE_OFFSET(0)].full_items AS cap_full_items,
     tank_cap_units.top_units[SAFE_OFFSET(0)].character_id AS tank_cap_character_id,
+    tank_cap_units.top_units[SAFE_OFFSET(0)].unit_id AS tank_cap_unit_id,
     tank_cap_units.top_units[SAFE_OFFSET(0)].cost AS tank_cap_cost,
     tank_cap_units.top_units[SAFE_OFFSET(0)].tier AS tank_cap_tier,
     tank_cap_units.top_units[SAFE_OFFSET(0)].full_items AS tank_cap_full_items,
-    IFNULL(all_caps.cap_character_ids, []) AS cap_character_ids,
-    ARRAY_TO_STRING(IFNULL(all_caps.cap_character_ids, []), ' + ') AS cap_set,
-    IFNULL(core_costs.reroll_support_character_ids, []) AS reroll_support_character_ids,
+    IFNULL(all_caps.cap_unit_ids, []) AS cap_unit_ids,
+    ARRAY_TO_STRING(IFNULL(all_caps.cap_unit_ids, []), ' + ') AS cap_set,
+    IFNULL(core_costs.reroll_support_unit_ids, []) AS reroll_support_unit_ids,
     {% for prefix in ['itemized_', ''] %}
     CASE
         WHEN schedule.stage < {{ var('leveling_pattern_from_stage', 4) }} THEN 'undetermined'

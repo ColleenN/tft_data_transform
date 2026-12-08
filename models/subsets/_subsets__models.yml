@@ -69,7 +69,7 @@ unit_tests:
           - {match_id: EUW1_1, channel: live, patch: 19.1b, base_patch: "19.1"}
       - input: ref('board_cores')
         rows:
-          - {match_id: EUW1_1, puuid: a, tft_set_number: 19, leveling_pattern: fast_8, main_carry_character_id: X}
+          - {match_id: EUW1_1, puuid: a, tft_set_number: 19, leveling_pattern: fast_8, main_carry_character_id: X, main_carry_unit_id: X}
       - input: ref('board_families')
         rows:
           - {match_id: EUW1_1, puuid: a, family: T + X, hit_family: false}
@@ -88,5 +88,5 @@ unit_tests:
           - {set_num: 19, round_num: 12, stage: 3, round_label: 3-1}
     expect:
       rows:
-        - {match_id: EUW1_1, puuid: a, server: EUW1, patch: 19.1b, last_stage: 6, last_round_label: 6-2, afk_suspected: false, family: T + X, hit_family: false, leveling_pattern: fast_8, main_carry_character_id: X, radiants: 1}
-        - {match_id: EUW1_1, puuid: b, server: EUW1, patch: 19.1b, last_stage: 3, last_round_label: 3-1, afk_suspected: true, family: null, hit_family: null, leveling_pattern: null, main_carry_character_id: null, radiants: 0}
+        - {match_id: EUW1_1, puuid: a, server: EUW1, patch: 19.1b, last_stage: 6, last_round_label: 6-2, afk_suspected: false, family: T + X, hit_family: false, leveling_pattern: fast_8, main_carry_character_id: X, main_carry_unit_id: X, radiants: 1}
+        - {match_id: EUW1_1, puuid: b, server: EUW1, patch: 19.1b, last_stage: 3, last_round_label: 3-1, afk_suspected: true, family: null, hit_family: null, leveling_pattern: null, main_carry_character_id: null, main_carry_unit_id: null, radiants: 0}

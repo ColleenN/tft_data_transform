@@ -1,15 +1,15 @@
 -- The core sets each family plays, per set, channel and patch. A board's core
 -- set and family come from board_families; the family's most common set is
 -- its standard core, and every other set is described by how it differs
--- from it.
+-- from it, unit by unit (unit_id: API name and role).
 
 WITH boards AS (
     SELECT
         families.tft_set_number, families.channel, families.patch, families.leveling_pattern,
         families.family,
         families.core_set,
-        SPLIT(families.core_set, ' + ') AS core_character_ids,
-        cores.cap_character_id,
+        SPLIT(families.core_set, ' + ') AS core_unit_ids,
+        cores.cap_unit_id,
         boards.placement
     FROM            {{ ref('board_families') }} AS families
         INNER JOIN  {{ ref('board_cores') }} AS cores USING (match_id, puuid)
@@ -19,11 +19,11 @@ WITH boards AS (
 core_sets AS (
     SELECT
         tft_set_number, channel, patch, leveling_pattern, family, core_set,
-        ANY_VALUE(core_character_ids) AS core_character_ids,
+        ANY_VALUE(core_unit_ids) AS core_unit_ids,
         COUNT(*) AS num_boards,
         AVG(placement) AS avg_placement,
         AVG(IF(placement <= 4, 1, 0)) AS top_4_rate,
-        AVG(IF(cap_character_id IS NOT NULL, 1, 0)) AS cap_rate
+        AVG(IF(cap_unit_id IS NOT NULL, 1, 0)) AS cap_rate
     FROM boards
     GROUP BY tft_set_number, channel, patch, leveling_pattern, family, core_set
 ),
@@ -38,7 +38,7 @@ ranked AS (
 ),
 
 standard AS (
-    SELECT tft_set_number, channel, patch, leveling_pattern, family, core_character_ids AS standard_character_ids
+    SELECT tft_set_number, channel, patch, leveling_pattern, family, core_unit_ids AS standard_unit_ids
     FROM ranked
     WHERE core_set_rank = 1
 ),
@@ -47,14 +47,14 @@ compared AS (
     SELECT
         ranked.*,
         ARRAY(
-            SELECT character_id FROM UNNEST(ranked.core_character_ids) AS character_id
-            WHERE character_id NOT IN UNNEST(standard.standard_character_ids)
-            ORDER BY character_id
+            SELECT unit_id FROM UNNEST(ranked.core_unit_ids) AS unit_id
+            WHERE unit_id NOT IN UNNEST(standard.standard_unit_ids)
+            ORDER BY unit_id
         ) AS added_ids,
         ARRAY(
-            SELECT character_id FROM UNNEST(standard.standard_character_ids) AS character_id
-            WHERE character_id NOT IN UNNEST(ranked.core_character_ids)
-            ORDER BY character_id
+            SELECT unit_id FROM UNNEST(standard.standard_unit_ids) AS unit_id
+            WHERE unit_id NOT IN UNNEST(ranked.core_unit_ids)
+            ORDER BY unit_id
         ) AS dropped_ids
     FROM            ranked
         INNER JOIN  standard USING (tft_set_number, channel, patch, leveling_pattern, family)

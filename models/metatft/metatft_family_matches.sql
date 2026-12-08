@@ -3,7 +3,9 @@
 -- was made: the newest patch with a match played before clustering_created_at.
 --
 -- A family's board is its family_unit_shares (how often each unit is fielded
--- on boards that hit it); a comp's is metatft_comp_unit_shares. similarity is
+-- on boards that hit it); a comp's is metatft_comp_unit_shares. MetaTFT names
+-- units by API name alone, so a family's units are compared by API name: a
+-- hero form and its base form count as one unit here. similarity is
 -- the cosine of the two. Since boards are compared at different points
 -- (the end of the game vs stage N), a comp can look like a family while
 -- missing a unit the family is built around, so core_min_share and
@@ -43,20 +45,34 @@ clustering_patches AS (
     ) = 1
 ),
 
+character_shares AS (
+    SELECT
+        {{ family_keys | join(', ') }}, character_id,
+        ANY_VALUE(num_family_boards) AS num_family_boards,
+        LEAST(SUM(board_share), 1) AS board_share
+    FROM {{ ref('family_unit_shares') }}
+    GROUP BY {{ family_keys | join(', ') }}, character_id
+),
+
 families AS (
     SELECT
         {{ family_keys | join(', ') }},
         ANY_VALUE(num_family_boards) AS num_family_boards,
         SQRT(SUM(board_share * board_share)) AS family_norm
-    FROM {{ ref('family_unit_shares') }} AS shares
+    FROM character_shares AS shares
     GROUP BY {{ family_keys | join(', ') }}
     HAVING ANY_VALUE(shares.num_family_boards) >= {{ var('metatft_match_min_family_boards', 500) }}
 ),
 
 family_units AS (
     SELECT shares.*
-    FROM            {{ ref('family_unit_shares') }} AS shares
+    FROM            character_shares AS shares
         INNER JOIN  families USING ({{ family_keys | join(', ') }})
+),
+
+unit_characters AS (
+    SELECT DISTINCT unit_id, character_id
+    FROM {{ ref('family_unit_shares') }}
 ),
 
 comp_units AS (
@@ -94,10 +110,11 @@ core_shares AS (
         MIN(COALESCE(comp_units.board_share, 0)) AS core_min_share,
         AVG(COALESCE(comp_units.board_share, 0)) AS core_avg_share
     FROM            pairs
-        CROSS JOIN  UNNEST(SPLIT(pairs.family, ' + ')) AS core_character_id
+        CROSS JOIN  UNNEST(SPLIT(pairs.family, ' + ')) AS core_unit_id
+        LEFT JOIN   unit_characters ON unit_characters.unit_id = core_unit_id
         LEFT JOIN   comp_units
             ON {% for key in ['channel'] + comp_keys %}comp_units.{{ key }} = pairs.{{ key }}
-            AND {% endfor %}comp_units.character_id = core_character_id
+            AND {% endfor %}comp_units.character_id = unit_characters.character_id
     GROUP BY {% for key in pair_keys %}pairs.{{ key }}{{ ', ' if not loop.last }}{% endfor %}
 ),
 

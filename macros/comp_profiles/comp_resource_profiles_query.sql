@@ -2,7 +2,7 @@
 WITH boards AS (
     SELECT
         z.tft_set_number, z.channel, z.patch, schedule.stage,
-        cores.leveling_pattern, cores.main_carry_character_id, families.family,
+        cores.leveling_pattern, cores.main_carry_unit_id, families.family,
         z.resource, z.z_score{{ comp_subset_flag(subset) }}
     FROM            {{ ref('board_resource_z_scores') }} AS z
         INNER JOIN  {{ ref('board_cores') }} AS cores USING (match_id, puuid)

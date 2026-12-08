@@ -4,9 +4,9 @@
     SELECT *, 'leveling_pattern' AS group_level, leveling_pattern AS group_key
     FROM {{ rows }}
     UNION ALL
-    SELECT *, 'carry' AS group_level, main_carry_character_id AS group_key
+    SELECT *, 'carry' AS group_level, main_carry_unit_id AS group_key
     FROM {{ rows }}
-    WHERE main_carry_character_id IS NOT NULL
+    WHERE main_carry_unit_id IS NOT NULL
     UNION ALL
     SELECT *, 'family' AS group_level, family AS group_key
     FROM {{ rows }}

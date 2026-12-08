@@ -21,14 +21,14 @@
 {% set keys = 'tft_set_number, channel, patch, leveling_pattern' %}
 
 WITH boards AS (
-    SELECT match_id, puuid, {{ keys }}, ANY_VALUE(core_set) AS core_set, ARRAY_AGG(character_id) AS character_ids
+    SELECT match_id, puuid, {{ keys }}, ANY_VALUE(core_set) AS core_set, ARRAY_AGG(unit_id) AS unit_ids
     FROM {{ ref('board_fragments') }}
     WHERE leveling_pattern NOT IN ('undetermined', 'no_carry')
     GROUP BY match_id, puuid, {{ keys }}
 ),
 
 cores AS (
-    SELECT {{ keys }}, core_set, SPLIT(core_set, ' + ') AS character_ids, COUNT(*) AS num_boards
+    SELECT {{ keys }}, core_set, SPLIT(core_set, ' + ') AS unit_ids, COUNT(*) AS num_boards
     FROM boards
     WHERE core_set != ''
     GROUP BY {{ keys }}, core_set
@@ -36,8 +36,8 @@ cores AS (
 ),
 
 core_units AS (
-    SELECT {{ keys }}, core_set, ARRAY_LENGTH(character_ids) AS num_units, character_id
-    FROM cores, UNNEST(character_ids) AS character_id
+    SELECT {{ keys }}, core_set, ARRAY_LENGTH(unit_ids) AS num_units, unit_id
+    FROM cores, UNNEST(unit_ids) AS unit_id
 ),
 
 contained AS (
@@ -45,7 +45,7 @@ contained AS (
         inner_units.tft_set_number, inner_units.channel, inner_units.patch, inner_units.leveling_pattern,
         inner_units.core_set, outer_units.core_set AS outer_set
     FROM            core_units AS inner_units
-        INNER JOIN  core_units AS outer_units USING ({{ keys }}, character_id)
+        INNER JOIN  core_units AS outer_units USING ({{ keys }}, unit_id)
     WHERE outer_units.num_units >= inner_units.num_units
     GROUP BY
         inner_units.tft_set_number, inner_units.channel, inner_units.patch, inner_units.leveling_pattern,
@@ -67,12 +67,12 @@ candidates AS (
         together.tft_set_number, together.channel, together.patch, together.leveling_pattern,
         together.core_set, together.candidate_set,
         candidate.num_boards AS candidate_boards,
-        ARRAY_CONCAT(core.character_ids, candidate.character_ids) AS own_units,
-        ARRAY(SELECT id FROM UNNEST(candidate.character_ids) AS id WHERE id NOT IN UNNEST(core.character_ids))
+        ARRAY_CONCAT(core.unit_ids, candidate.unit_ids) AS own_units,
+        ARRAY(SELECT id FROM UNNEST(candidate.unit_ids) AS id WHERE id NOT IN UNNEST(core.unit_ids))
             AS extra_units,
-        (SELECT COUNT(*) FROM UNNEST(core.character_ids) AS id WHERE id NOT IN UNNEST(candidate.character_ids)) = 0
+        (SELECT COUNT(*) FROM UNNEST(core.unit_ids) AS id WHERE id NOT IN UNNEST(candidate.unit_ids)) = 0
             AS is_superset,
-        (SELECT COUNT(*) FROM UNNEST(core.character_ids) AS id WHERE id IN UNNEST(candidate.character_ids))
+        (SELECT COUNT(*) FROM UNNEST(core.unit_ids) AS id WHERE id IN UNNEST(candidate.unit_ids))
             AS shared_units
     FROM            together
         INNER JOIN  cores AS core USING ({{ keys }}, core_set)
@@ -86,7 +86,7 @@ candidates AS (
 ),
 
 profiles AS (
-    SELECT {{ keys }}, core_set, character_id, lift
+    SELECT {{ keys }}, core_set, unit_id, lift
     FROM {{ ref('core_shell_profiles') }}
     WHERE rate >= {{ var('family_shell_min_rate', 0.25) }}
         AND lift >= {{ var('family_shell_min_lift', 0.15) }}
@@ -94,15 +94,15 @@ profiles AS (
 
 core_sides AS (
     SELECT candidates.tft_set_number, candidates.channel, candidates.patch, candidates.leveling_pattern,
-        candidates.core_set, candidates.candidate_set, profiles.character_id, profiles.lift
+        candidates.core_set, candidates.candidate_set, profiles.unit_id, profiles.lift
     FROM            candidates
         INNER JOIN  profiles USING ({{ keys }}, core_set)
-    WHERE profiles.character_id NOT IN UNNEST(candidates.own_units)
+    WHERE profiles.unit_id NOT IN UNNEST(candidates.own_units)
 ),
 
 candidate_sides AS (
     SELECT candidates.tft_set_number, candidates.channel, candidates.patch, candidates.leveling_pattern,
-        candidates.core_set, candidates.candidate_set, profiles.character_id, profiles.lift
+        candidates.core_set, candidates.candidate_set, profiles.unit_id, profiles.lift
     FROM            candidates
         INNER JOIN  profiles
             ON profiles.tft_set_number = candidates.tft_set_number
@@ -110,7 +110,7 @@ candidate_sides AS (
             AND profiles.patch = candidates.patch
             AND profiles.leveling_pattern = candidates.leveling_pattern
             AND profiles.core_set = candidates.candidate_set
-    WHERE profiles.character_id NOT IN UNNEST(candidates.own_units)
+    WHERE profiles.unit_id NOT IN UNNEST(candidates.own_units)
 ),
 
 cosines AS (
@@ -121,7 +121,7 @@ cosines AS (
             SQRT(SUM(POW(IFNULL(core_sides.lift, 0), 2))) * SQRT(SUM(POW(IFNULL(candidate_sides.lift, 0), 2)))
         ) AS shell_cosine
     FROM            core_sides
-        FULL JOIN   candidate_sides USING ({{ keys }}, core_set, candidate_set, character_id)
+        FULL JOIN   candidate_sides USING ({{ keys }}, core_set, candidate_set, unit_id)
     GROUP BY {{ keys }}, core_set, candidate_set
 ),
 
@@ -130,7 +130,7 @@ extra_rates AS (
         candidates.tft_set_number, candidates.channel, candidates.patch, candidates.leveling_pattern,
         candidates.core_set, candidates.candidate_set,
         AVG(IF(
-            (SELECT COUNTIF(id NOT IN UNNEST(boards.character_ids)) FROM UNNEST(candidates.extra_units) AS id) = 0,
+            (SELECT COUNTIF(id NOT IN UNNEST(boards.unit_ids)) FROM UNNEST(candidates.extra_units) AS id) = 0,
             1, 0
         )) AS extra_rate
     FROM            candidates

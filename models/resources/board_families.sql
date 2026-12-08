@@ -38,14 +38,14 @@ hop_{{ hop }} AS (
 ){% endfor %},
 
 common_units AS (
-    SELECT {{ keys }}, core_set, num_boards, SPLIT(core_set, ' + ') AS character_ids, character_id
-    FROM {{ ref('core_parents') }}, UNNEST(SPLIT(core_set, ' + ')) AS character_id
+    SELECT {{ keys }}, core_set, num_boards, SPLIT(core_set, ' + ') AS unit_ids, unit_id
+    FROM {{ ref('core_parents') }}, UNNEST(SPLIT(core_set, ' + ')) AS unit_id
 ),
 
 rare_cores AS (
     SELECT DISTINCT
         {% for key in key_columns %}boards.{{ key }}, {% endfor %}boards.core_set,
-        SPLIT(boards.core_set, ' + ') AS character_ids
+        SPLIT(boards.core_set, ' + ') AS unit_ids
     FROM            boards
         LEFT JOIN   {{ ref('core_parents') }} AS common USING ({{ keys }}, core_set)
     WHERE common.core_set IS NULL
@@ -57,12 +57,12 @@ rare_neighbours AS (
         common.core_set AS common_set,
         ANY_VALUE(common.num_boards) AS common_boards
     FROM            rare_cores AS rare
-        CROSS JOIN  UNNEST(rare.character_ids) AS rare_id
+        CROSS JOIN  UNNEST(rare.unit_ids) AS rare_id
         INNER JOIN  common_units AS common
             ON {% for key in key_columns %}common.{{ key }} = rare.{{ key }}
-            AND {% endfor %}common.character_id = rare_id
-    WHERE (SELECT COUNT(*) FROM UNNEST(rare.character_ids) AS id WHERE id NOT IN UNNEST(common.character_ids)) <= 1
-        AND (SELECT COUNT(*) FROM UNNEST(common.character_ids) AS id WHERE id NOT IN UNNEST(rare.character_ids)) <= 1
+            AND {% endfor %}common.unit_id = rare_id
+    WHERE (SELECT COUNT(*) FROM UNNEST(rare.unit_ids) AS id WHERE id NOT IN UNNEST(common.unit_ids)) <= 1
+        AND (SELECT COUNT(*) FROM UNNEST(common.unit_ids) AS id WHERE id NOT IN UNNEST(rare.unit_ids)) <= 1
     GROUP BY {% for key in key_columns %}rare.{{ key }}, {% endfor %}rare.core_set, common.core_set
 ),
 

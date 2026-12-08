@@ -1,6 +1,6 @@
 -- How each common core's boards fill their shell. Per set, channel, patch and
 -- leveling pattern, for every core set (board_fragments) with at least
--- var('family_core_min_boards') boards and every unit in their shells: the
+-- var('family_core_min_boards') boards and every unit (unit_id) in their shells: the
 -- share of the core's boards fielding the unit in their shell (rate), and
 -- its lift, that share minus the share of the pattern's other boards that do.
 -- Boards still undetermined or with no carry are left out.
@@ -34,22 +34,22 @@ cores AS (
 ),
 
 pattern_shells AS (
-    SELECT {{ keys }}, character_id, COUNT(*) AS shell_boards
+    SELECT {{ keys }}, unit_id, COUNT(*) AS shell_boards
     FROM fragments
     WHERE fragment = 'shell'
-    GROUP BY {{ keys }}, character_id
+    GROUP BY {{ keys }}, unit_id
 ),
 
 core_shells AS (
-    SELECT {{ keys }}, core_set, character_id, COUNT(*) AS shell_boards
+    SELECT {{ keys }}, core_set, unit_id, ANY_VALUE(character_id) AS character_id, COUNT(*) AS shell_boards
     FROM fragments
     WHERE fragment = 'shell'
-    GROUP BY {{ keys }}, core_set, character_id
+    GROUP BY {{ keys }}, core_set, unit_id
 )
 
 SELECT
     cores.tft_set_number, cores.channel, cores.patch, cores.leveling_pattern, cores.core_set,
-    cores.num_boards, core_shells.character_id, core_shells.shell_boards,
+    cores.num_boards, core_shells.unit_id, core_shells.character_id, core_shells.shell_boards,
     core_shells.shell_boards / cores.num_boards AS rate,
     core_shells.shell_boards / cores.num_boards - SAFE_DIVIDE(
         pattern_shells.shell_boards - core_shells.shell_boards,
@@ -57,5 +57,5 @@ SELECT
     ) AS lift
 FROM            cores
     INNER JOIN  core_shells USING ({{ keys }}, core_set)
-    INNER JOIN  pattern_shells USING ({{ keys }}, character_id)
+    INNER JOIN  pattern_shells USING ({{ keys }}, unit_id)
     INNER JOIN  pattern_boards USING ({{ keys }})

@@ -1,6 +1,16 @@
 version: 2
 
 seeds:
+  - name: seed_hero_role_overrides
+    description: >
+      The role a unit's hero form plays, for hero augments whose hero form
+      the client data doesn't have yet (set_hero_augment_units). The client's
+      own hero form wins once an extract has it.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [set_num, api_name]
+
   - name: seed_patch_labels
     description: >
       Mid-patch releases (B patches and the like) that keep the same patch

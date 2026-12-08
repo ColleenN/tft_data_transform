@@ -1,6 +1,17 @@
 version: 2
 
 models:
+  - name: seed_annotated_units
+    description: >
+      Each fielded unit with its reference data. unit_id identifies a unit
+      by its API name and role together (character_id|unit_role), so a hero
+      augment's unit counts apart from its base form. Match data doesn't
+      record augments: a hero augment's unit (set_hero_augment_units)
+      holding var('core_min_full_items') (2) or more carry items (crafted
+      from no vest, belt or cloak) is taken to be its hero form (hero_form),
+      and unit_role is the hero form's role. Every other unit's unit_role is
+      its reference role.
+
   - name: seed_annotated_unified
     data_tests:
       - dbt_utils.unique_combination_of_columns:
@@ -15,6 +26,46 @@ models:
               - item_instance_index
 
 unit_tests:
+  - name: seed_annotated_units_hero_forms
+    model: seed_annotated_units
+    given:
+      - input: ref('unpacked_unified')
+        rows:
+          # a: hero Renekton holds 2 carry items, so he's his hero form
+          - {match_id: NA1_1, puuid: a, character_id: DA_RENEKTON19, tier: 3, unit_instance_index: 1, tft_set_number: 19}
+          - {match_id: NA1_1, puuid: a, character_id: DA_ASHE19, tier: 3, unit_instance_index: 1, tft_set_number: 19}
+          # b: Renekton holds tank items, so he keeps his base role
+          - {match_id: NA1_1, puuid: b, character_id: DA_RENEKTON19, tier: 3, unit_instance_index: 1, tft_set_number: 19}
+          # c: hero Elise has no hero role yet, so hers is null
+          - {match_id: NA1_1, puuid: c, character_id: DA_ELISE19, tier: 3, unit_instance_index: 1, tft_set_number: 19}
+      - input: ref('match_reference_snapshots')
+        rows:
+          - {match_id: NA1_1, reference_source_object: a.gz}
+      - input: ref('set_units')
+        rows:
+          - {source_object: a.gz, set_num: 19, api_name: DA_RENEKTON19, cost: 2, role: DA_Role_AttackTank, shop_unit: true, unlockable: false, num_board_slots: 1, shop_gold_cost: 2, one_star_gold_value: 2}
+          - {source_object: a.gz, set_num: 19, api_name: DA_ASHE19, cost: 2, role: DA_Role_AttackMarksman, shop_unit: true, unlockable: false, num_board_slots: 1, shop_gold_cost: 2, one_star_gold_value: 2}
+          - {source_object: a.gz, set_num: 19, api_name: DA_ELISE19, cost: 1, role: DA_Role_MagicTank, shop_unit: true, unlockable: false, num_board_slots: 1, shop_gold_cost: 1, one_star_gold_value: 1}
+      - input: ref('seed_annotated_unit_items')
+        rows:
+          - {match_id: NA1_1, puuid: a, character_id: DA_RENEKTON19, tier: 3, unit_instance_index: 1, num_craftables: 1, num_components: 0, num_swords: 1, num_bows: 1, num_vests: 0, num_belts: 0, num_cloaks: 0, num_pans: 0, num_spats: 0}
+          - {match_id: NA1_1, puuid: a, character_id: DA_RENEKTON19, tier: 3, unit_instance_index: 1, num_craftables: 1, num_components: 0, num_swords: 1, num_bows: 0, num_vests: 0, num_belts: 0, num_cloaks: 0, num_pans: 0, num_spats: 0}
+          - {match_id: NA1_1, puuid: a, character_id: DA_ASHE19, tier: 3, unit_instance_index: 1, num_craftables: 1, num_components: 0, num_swords: 1, num_bows: 1, num_vests: 0, num_belts: 0, num_cloaks: 0, num_pans: 0, num_spats: 0}
+          - {match_id: NA1_1, puuid: b, character_id: DA_RENEKTON19, tier: 3, unit_instance_index: 1, num_craftables: 1, num_components: 0, num_swords: 0, num_bows: 0, num_vests: 1, num_belts: 1, num_cloaks: 0, num_pans: 0, num_spats: 0}
+          - {match_id: NA1_1, puuid: b, character_id: DA_RENEKTON19, tier: 3, unit_instance_index: 1, num_craftables: 1, num_components: 0, num_swords: 0, num_bows: 0, num_vests: 0, num_belts: 1, num_cloaks: 1, num_pans: 0, num_spats: 0}
+          - {match_id: NA1_1, puuid: c, character_id: DA_ELISE19, tier: 3, unit_instance_index: 1, num_craftables: 1, num_components: 0, num_swords: 0, num_bows: 0, num_vests: 0, num_belts: 0, num_cloaks: 0, num_pans: 0, num_spats: 0}
+          - {match_id: NA1_1, puuid: c, character_id: DA_ELISE19, tier: 3, unit_instance_index: 1, num_craftables: 1, num_components: 0, num_swords: 0, num_bows: 0, num_vests: 0, num_belts: 0, num_cloaks: 0, num_pans: 0, num_spats: 0}
+      - input: ref('set_hero_augment_units')
+        rows:
+          - {set_num: 19, api_name: DA_RENEKTON19, hero_role: DA_Role_AttackFighter}
+          - {set_num: 19, api_name: DA_ELISE19, hero_role: null}
+    expect:
+      rows:
+        - {puuid: a, character_id: DA_RENEKTON19, role: DA_Role_AttackTank, unit_role: DA_Role_AttackFighter, hero_form: true, unit_id: "DA_RENEKTON19|DA_Role_AttackFighter"}
+        - {puuid: a, character_id: DA_ASHE19, role: DA_Role_AttackMarksman, unit_role: DA_Role_AttackMarksman, hero_form: false, unit_id: "DA_ASHE19|DA_Role_AttackMarksman"}
+        - {puuid: b, character_id: DA_RENEKTON19, role: DA_Role_AttackTank, unit_role: DA_Role_AttackTank, hero_form: false, unit_id: "DA_RENEKTON19|DA_Role_AttackTank"}
+        - {puuid: c, character_id: DA_ELISE19, role: DA_Role_MagicTank, unit_role: null, hero_form: true, unit_id: "DA_ELISE19|"}
+
   - name: seed_annotated_unit_items_aliases
     model: seed_annotated_unit_items
     given:

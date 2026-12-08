@@ -292,12 +292,14 @@ models:
     description: >
       How often each unit is fielded on boards that hit their family
       (board_families), per set, channel, patch, leveling pattern and family.
-      Every fielded unit counts, not only the core. board_share is num_boards
-      over num_family_boards.
+      Every fielded unit counts, not only the core. Units are identified by
+      unit_id (API name and role, seed_annotated_units), so a hero form
+      counts apart from its base form. board_share is num_boards over
+      num_family_boards.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
-            combination_of_columns: [tft_set_number, channel, patch, leveling_pattern, family, character_id]
+            combination_of_columns: [tft_set_number, channel, patch, leveling_pattern, family, unit_id]
 
 unit_tests:
   - name: baseline_rounds_fold_thin_and_pve_rounds
@@ -1078,15 +1080,15 @@ unit_tests:
           - {match_id: PBE1_1, puuid: h, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, core_set: T + W + X + Y, family: T + X + Y}
       - input: ref('board_cores')
         rows:
-          - {match_id: PBE1_1, puuid: a, cap_character_id: Z}
-          - {match_id: PBE1_1, puuid: b, cap_character_id: Z}
-          - {match_id: PBE1_1, puuid: c, cap_character_id: null}
-          - {match_id: PBE1_1, puuid: d, cap_character_id: null}
-          - {match_id: PBE1_1, puuid: e, cap_character_id: null}
-          - {match_id: PBE1_1, puuid: f, cap_character_id: null}
-          - {match_id: PBE1_1, puuid: g, cap_character_id: null}
-          - {match_id: PBE1_1, puuid: h, cap_character_id: null}
-          - {match_id: PBE1_2, puuid: i, cap_character_id: null}
+          - {match_id: PBE1_1, puuid: a, cap_character_id: Z, cap_unit_id: Z}
+          - {match_id: PBE1_1, puuid: b, cap_character_id: Z, cap_unit_id: Z}
+          - {match_id: PBE1_1, puuid: c, cap_character_id: null, cap_unit_id: null}
+          - {match_id: PBE1_1, puuid: d, cap_character_id: null, cap_unit_id: null}
+          - {match_id: PBE1_1, puuid: e, cap_character_id: null, cap_unit_id: null}
+          - {match_id: PBE1_1, puuid: f, cap_character_id: null, cap_unit_id: null}
+          - {match_id: PBE1_1, puuid: g, cap_character_id: null, cap_unit_id: null}
+          - {match_id: PBE1_1, puuid: h, cap_character_id: null, cap_unit_id: null}
+          - {match_id: PBE1_2, puuid: i, cap_character_id: null, cap_unit_id: null}
     expect:
       rows:
         - {family: T + X + Y, core_set: T + X + Y, core_set_rank: 1, variant_type: standard, units_added: "", units_dropped: "", num_boards: 4, family_share: 0.5, avg_placement: 2.0, cap_rate: 0.5}
@@ -1155,11 +1157,11 @@ unit_tests:
           - {match_id: PBE1_1, puuid: e, tft_set_number: 19, channel: pbe, patch: "19.1", baseline_round: 26, afk_suspected: false, resource: num_items, z_score: null}
       - input: ref('board_cores')
         rows:
-          - {match_id: PBE1_1, puuid: a, leveling_pattern: reroll_7, main_carry_character_id: X, main_tank_character_id: T}
-          - {match_id: PBE1_1, puuid: b, leveling_pattern: reroll_7, main_carry_character_id: X, main_tank_character_id: null}
-          - {match_id: PBE1_1, puuid: c, leveling_pattern: reroll_7, main_carry_character_id: Y, main_tank_character_id: T}
-          - {match_id: PBE1_1, puuid: d, leveling_pattern: no_carry, main_carry_character_id: null, main_tank_character_id: T}
-          - {match_id: PBE1_1, puuid: e, leveling_pattern: reroll_7, main_carry_character_id: Y, main_tank_character_id: T}
+          - {match_id: PBE1_1, puuid: a, leveling_pattern: reroll_7, main_carry_character_id: X, main_carry_unit_id: X, main_tank_character_id: T}
+          - {match_id: PBE1_1, puuid: b, leveling_pattern: reroll_7, main_carry_character_id: X, main_carry_unit_id: X, main_tank_character_id: null}
+          - {match_id: PBE1_1, puuid: c, leveling_pattern: reroll_7, main_carry_character_id: Y, main_carry_unit_id: Y, main_tank_character_id: T}
+          - {match_id: PBE1_1, puuid: d, leveling_pattern: no_carry, main_carry_character_id: null, main_carry_unit_id: null, main_tank_character_id: T}
+          - {match_id: PBE1_1, puuid: e, leveling_pattern: reroll_7, main_carry_character_id: Y, main_carry_unit_id: Y, main_tank_character_id: T}
       - input: ref('board_families')
         rows:
           - {match_id: PBE1_1, puuid: a, family: T + X}
@@ -1189,10 +1191,10 @@ unit_tests:
           - {match_id: PBE1_1, puuid: d, tft_set_number: 19, placement: 8, last_round: 20}
       - input: ref('board_cores')
         rows:
-          - {match_id: PBE1_1, puuid: a, leveling_pattern: reroll_7, main_carry_character_id: X, main_tank_character_id: T}
-          - {match_id: PBE1_1, puuid: b, leveling_pattern: reroll_7, main_carry_character_id: X, main_tank_character_id: T}
-          - {match_id: PBE1_1, puuid: c, leveling_pattern: reroll_7, main_carry_character_id: Y, main_tank_character_id: T}
-          - {match_id: PBE1_1, puuid: d, leveling_pattern: reroll_7, main_carry_character_id: Y, main_tank_character_id: U}
+          - {match_id: PBE1_1, puuid: a, leveling_pattern: reroll_7, main_carry_character_id: X, main_carry_unit_id: X, main_tank_character_id: T}
+          - {match_id: PBE1_1, puuid: b, leveling_pattern: reroll_7, main_carry_character_id: X, main_carry_unit_id: X, main_tank_character_id: T}
+          - {match_id: PBE1_1, puuid: c, leveling_pattern: reroll_7, main_carry_character_id: Y, main_carry_unit_id: Y, main_tank_character_id: T}
+          - {match_id: PBE1_1, puuid: d, leveling_pattern: reroll_7, main_carry_character_id: Y, main_carry_unit_id: Y, main_tank_character_id: U}
       - input: ref('board_families')
         rows:
           - {match_id: PBE1_1, puuid: a, family: T + X}
@@ -1229,10 +1231,10 @@ unit_tests:
           - {match_id: PBE1_1, puuid: d, placement: 8}
       - input: ref('board_cores')
         rows:
-          - {match_id: PBE1_1, puuid: a, leveling_pattern: reroll_7, main_carry_character_id: X, main_tank_character_id: T}
-          - {match_id: PBE1_1, puuid: b, leveling_pattern: reroll_7, main_carry_character_id: X, main_tank_character_id: T}
-          - {match_id: PBE1_1, puuid: c, leveling_pattern: reroll_7, main_carry_character_id: Y, main_tank_character_id: T}
-          - {match_id: PBE1_1, puuid: d, leveling_pattern: no_carry, main_carry_character_id: null, main_tank_character_id: null}
+          - {match_id: PBE1_1, puuid: a, leveling_pattern: reroll_7, main_carry_character_id: X, main_carry_unit_id: X, main_tank_character_id: T}
+          - {match_id: PBE1_1, puuid: b, leveling_pattern: reroll_7, main_carry_character_id: X, main_carry_unit_id: X, main_tank_character_id: T}
+          - {match_id: PBE1_1, puuid: c, leveling_pattern: reroll_7, main_carry_character_id: Y, main_carry_unit_id: Y, main_tank_character_id: T}
+          - {match_id: PBE1_1, puuid: d, leveling_pattern: no_carry, main_carry_character_id: null, main_carry_unit_id: null, main_tank_character_id: null}
       - input: ref('board_families')
         rows:
           - {match_id: PBE1_1, puuid: a, family: T + X}
@@ -1254,15 +1256,17 @@ unit_tests:
           - {match_id: M1, puuid: a, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, family: "X", hit_family: true}
           - {match_id: M1, puuid: b, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, family: "X", hit_family: true}
           - {match_id: M1, puuid: c, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, family: "X", hit_family: false}
-      - input: ref('unpacked_units')
+      - input: ref('seed_annotated_units')
         rows:
-          # a fields two copies of X; c missed its family, so Z doesn't count
-          - {match_id: M1, puuid: a, character_id: X, tier: 2}
-          - {match_id: M1, puuid: a, character_id: X, tier: 1}
-          - {match_id: M1, puuid: a, character_id: Y, tier: 1}
-          - {match_id: M1, puuid: b, character_id: X, tier: 2}
-          - {match_id: M1, puuid: c, character_id: Z, tier: 2}
+          # a fields two copies of X; c missed its family, so Z doesn't count; b's Y is its hero form
+          - {match_id: M1, puuid: a, character_id: X, unit_id: X, tier: 2}
+          - {match_id: M1, puuid: a, character_id: X, unit_id: X, tier: 1}
+          - {match_id: M1, puuid: a, character_id: Y, unit_id: Y, tier: 1}
+          - {match_id: M1, puuid: b, character_id: X, unit_id: X, tier: 2}
+          - {match_id: M1, puuid: b, character_id: Y, unit_id: Y_HERO, tier: 2}
+          - {match_id: M1, puuid: c, character_id: Z, unit_id: Z, tier: 2}
     expect:
       rows:
-        - {family: "X", character_id: X, num_boards: 2, num_family_boards: 2, board_share: 1.0}
-        - {family: "X", character_id: Y, num_boards: 1, num_family_boards: 2, board_share: 0.5}
+        - {family: "X", unit_id: X, character_id: X, num_boards: 2, num_family_boards: 2, board_share: 1.0}
+        - {family: "X", unit_id: Y, character_id: Y, num_boards: 1, num_family_boards: 2, board_share: 0.5}
+        - {family: "X", unit_id: Y_HERO, character_id: Y, num_boards: 1, num_family_boards: 2, board_share: 0.5}

@@ -9,7 +9,7 @@
 WITH boards AS (
     SELECT
         z.match_id, z.puuid, z.tft_set_number, z.channel, z.patch, z.resource, z.z_score,
-        boards.placement, cores.leveling_pattern, cores.main_carry_character_id, families.family{{ comp_subset_flag(subset) }}
+        boards.placement, cores.leveling_pattern, cores.main_carry_unit_id, families.family{{ comp_subset_flag(subset) }}
     FROM            {{ ref('board_resource_z_scores') }} AS z
         INNER JOIN  {{ ref('seed_annotated_boards') }} AS boards USING (match_id, puuid)
         INNER JOIN  {{ ref('board_cores') }} AS cores USING (match_id, puuid)
@@ -20,7 +20,7 @@ WITH boards AS (
 pairs AS (
     SELECT
         board.tft_set_number, board.channel, board.patch{{ comp_subset_key(subset, 'board.') }}, board.resource,
-        board.leveling_pattern, board.main_carry_character_id, board.family,
+        board.leveling_pattern, board.main_carry_unit_id, board.family,
         board.z_score - lobbymate.z_score AS z_lead,
         IF(board.placement < lobbymate.placement, 1, 0) AS placed_better
     FROM            boards AS board

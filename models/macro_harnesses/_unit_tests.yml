@@ -72,9 +72,9 @@ unit_tests:
           - {match_id: PBE1_1, puuid: c, tft_set_number: 19, channel: pbe, patch: "19.1", baseline_round: 26, afk_suspected: false, resource: num_items, z_score: -0.25}
       - input: ref('board_cores')
         rows:
-          - {match_id: PBE1_1, puuid: a, leveling_pattern: reroll_7, main_carry_character_id: X}
-          - {match_id: PBE1_1, puuid: b, leveling_pattern: reroll_7, main_carry_character_id: X}
-          - {match_id: PBE1_1, puuid: c, leveling_pattern: reroll_7, main_carry_character_id: Y}
+          - {match_id: PBE1_1, puuid: a, leveling_pattern: reroll_7, main_carry_character_id: X, main_carry_unit_id: X}
+          - {match_id: PBE1_1, puuid: b, leveling_pattern: reroll_7, main_carry_character_id: X, main_carry_unit_id: X}
+          - {match_id: PBE1_1, puuid: c, leveling_pattern: reroll_7, main_carry_character_id: Y, main_carry_unit_id: Y}
       - input: ref('board_families')
         rows:
           - {match_id: PBE1_1, puuid: a, family: T + X}
@@ -111,10 +111,10 @@ unit_tests:
           - {match_id: PBE1_1, puuid: d, tft_set_number: 19, placement: 8, last_round: 20}
       - input: ref('board_cores')
         rows:
-          - {match_id: PBE1_1, puuid: a, leveling_pattern: reroll_7, main_carry_character_id: X}
-          - {match_id: PBE1_1, puuid: b, leveling_pattern: reroll_7, main_carry_character_id: X}
-          - {match_id: PBE1_1, puuid: c, leveling_pattern: reroll_7, main_carry_character_id: Y}
-          - {match_id: PBE1_1, puuid: d, leveling_pattern: reroll_7, main_carry_character_id: Y}
+          - {match_id: PBE1_1, puuid: a, leveling_pattern: reroll_7, main_carry_character_id: X, main_carry_unit_id: X}
+          - {match_id: PBE1_1, puuid: b, leveling_pattern: reroll_7, main_carry_character_id: X, main_carry_unit_id: X}
+          - {match_id: PBE1_1, puuid: c, leveling_pattern: reroll_7, main_carry_character_id: Y, main_carry_unit_id: Y}
+          - {match_id: PBE1_1, puuid: d, leveling_pattern: reroll_7, main_carry_character_id: Y, main_carry_unit_id: Y}
       - input: ref('board_families')
         rows:
           - {match_id: PBE1_1, puuid: a, family: T + X}
@@ -156,9 +156,9 @@ unit_tests:
           - {match_id: PBE1_1, puuid: c, placement: 3}
       - input: ref('board_cores')
         rows:
-          - {match_id: PBE1_1, puuid: a, leveling_pattern: reroll_7, main_carry_character_id: X}
-          - {match_id: PBE1_1, puuid: b, leveling_pattern: reroll_7, main_carry_character_id: X}
-          - {match_id: PBE1_1, puuid: c, leveling_pattern: reroll_7, main_carry_character_id: Y}
+          - {match_id: PBE1_1, puuid: a, leveling_pattern: reroll_7, main_carry_character_id: X, main_carry_unit_id: X}
+          - {match_id: PBE1_1, puuid: b, leveling_pattern: reroll_7, main_carry_character_id: X, main_carry_unit_id: X}
+          - {match_id: PBE1_1, puuid: c, leveling_pattern: reroll_7, main_carry_character_id: Y, main_carry_unit_id: Y}
       - input: ref('board_families')
         rows:
           - {match_id: PBE1_1, puuid: a, family: T + X}

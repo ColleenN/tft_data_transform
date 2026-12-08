@@ -151,7 +151,8 @@ models:
       like a comp family. Each clustering is compared with the families of the
       newest patch with a match played before clustering_created_at, if they
       have var('metatft_match_min_family_boards') (500) hit boards. similarity
-      is the cosine of family_unit_shares and metatft_comp_unit_shares;
+      is the cosine of family_unit_shares and metatft_comp_unit_shares, by
+      API name, since MetaTFT doesn't tell a hero form from its base form;
       core_min_share and core_avg_share say how often the family's core units
       are on the comp's boards. is_match needs similarity of at least
       var('metatft_match_min_similarity') (0.85) and every core unit on at
@@ -471,16 +472,16 @@ unit_tests:
           - {match_id: M2, tft_set_number: 19, channel: live, patch: "19.1b", game_start: "2026-12-03 00:00:00"}
       - input: ref('family_unit_shares')
         rows:
-          - {tft_set_number: 19, channel: live, patch: "19.1", leveling_pattern: fast_8, family: A + B, character_id: A, num_family_boards: 10, board_share: 1.0}
-          - {tft_set_number: 19, channel: live, patch: "19.1", leveling_pattern: fast_8, family: A + B, character_id: B, num_family_boards: 10, board_share: 1.0}
-          - {tft_set_number: 19, channel: live, patch: "19.1", leveling_pattern: fast_8, family: A + B, character_id: S, num_family_boards: 10, board_share: 1.0}
-          - {tft_set_number: 19, channel: live, patch: "19.1", leveling_pattern: fast_8, family: A + B, character_id: T, num_family_boards: 10, board_share: 1.0}
-          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, family: A + B, character_id: A, num_family_boards: 10, board_share: 1.0}
-          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, family: A + B, character_id: B, num_family_boards: 10, board_share: 1.0}
-          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, family: A + B, character_id: S, num_family_boards: 10, board_share: 1.0}
-          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, family: A + B, character_id: T, num_family_boards: 10, board_share: 1.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1", leveling_pattern: fast_8, family: A + B, unit_id: A, character_id: A, num_family_boards: 10, board_share: 1.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1", leveling_pattern: fast_8, family: A + B, unit_id: B, character_id: B, num_family_boards: 10, board_share: 1.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1", leveling_pattern: fast_8, family: A + B, unit_id: S, character_id: S, num_family_boards: 10, board_share: 1.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1", leveling_pattern: fast_8, family: A + B, unit_id: T, character_id: T, num_family_boards: 10, board_share: 1.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, family: A + B, unit_id: A, character_id: A, num_family_boards: 10, board_share: 1.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, family: A + B, unit_id: B, character_id: B, num_family_boards: 10, board_share: 1.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, family: A + B, unit_id: S, character_id: S, num_family_boards: 10, board_share: 1.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, family: A + B, unit_id: T, character_id: T, num_family_boards: 10, board_share: 1.0}
           # too few boards to compare
-          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, family: "A", character_id: A, num_family_boards: 2, board_share: 1.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8, family: "A", unit_id: A, character_id: A, num_family_boards: 2, board_share: 1.0}
       - input: ref('metatft_comp_unit_shares')
         rows:
           - {channel: live, clustering_id: 1, stage: 5, cluster: "0", character_id: A, board_share: 1.0}

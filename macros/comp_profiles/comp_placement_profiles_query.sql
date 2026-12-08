@@ -2,7 +2,7 @@
 WITH boards AS (
     SELECT
         boards.tft_set_number, builds.channel, builds.patch,
-        cores.leveling_pattern, cores.main_carry_character_id, families.family,
+        cores.leveling_pattern, cores.main_carry_unit_id, families.family,
         boards.placement, boards.last_round{{ comp_subset_flag(subset) }}
     FROM            {{ ref('seed_annotated_boards') }} AS boards
         INNER JOIN  {{ ref('board_cores') }} AS cores USING (match_id, puuid)

@@ -23,29 +23,29 @@ WITH slots AS (
 supported AS (
     SELECT
         slots.match_id, slots.puuid, slots.tft_set_number, slots.channel_key, slots.patch_key,
-        slots.itemized_leveling_pattern, support_id AS character_id,
+        slots.itemized_leveling_pattern, support_id AS unit_id,
         ARRAY_TO_STRING(
-            ARRAY(SELECT id FROM UNNEST(slots.target_star_character_ids) AS id WHERE id != support_id ORDER BY id),
+            ARRAY(SELECT id FROM UNNEST(slots.target_star_unit_ids) AS id WHERE id != support_id ORDER BY id),
             ' + '
         ) AS peer_set
-    FROM slots, UNNEST(slots.reroll_support_character_ids) AS support_id
+    FROM slots, UNNEST(slots.reroll_support_unit_ids) AS support_id
     WHERE slots.leveling_pattern != slots.itemized_leveling_pattern
 ),
 
 support_units AS (
-    SELECT DISTINCT tft_set_number, channel_key, patch_key, itemized_leveling_pattern, character_id
+    SELECT DISTINCT tft_set_number, channel_key, patch_key, itemized_leveling_pattern, unit_id
     FROM supported
 ),
 
 peers AS (
     SELECT
         support_units.tft_set_number, support_units.channel_key, support_units.patch_key,
-        support_units.itemized_leveling_pattern, support_units.character_id,
+        support_units.itemized_leveling_pattern, support_units.unit_id,
         slots.match_id, slots.puuid,
         ARRAY_TO_STRING(
             ARRAY(
-                SELECT id FROM UNNEST(slots.target_star_character_ids) AS id
-                WHERE id != support_units.character_id ORDER BY id
+                SELECT id FROM UNNEST(slots.target_star_unit_ids) AS id
+                WHERE id != support_units.unit_id ORDER BY id
             ),
             ' + '
         ) AS peer_set
@@ -54,7 +54,7 @@ peers AS (
 ),
 
 three_stars AS (
-    SELECT DISTINCT match_id, puuid, character_id
+    SELECT DISTINCT match_id, puuid, unit_id
     FROM {{ ref('seed_annotated_units') }}
     WHERE shop_unit AND tier >= 3
 ),
@@ -62,13 +62,13 @@ three_stars AS (
 peer_shares AS (
     SELECT
         peers.tft_set_number, peers.channel_key, peers.patch_key, peers.itemized_leveling_pattern,
-        peers.character_id, peers.peer_set,
+        peers.unit_id, peers.peer_set,
         COUNTIF(three_stars.match_id IS NOT NULL) / COUNT(*) AS three_star_share
     FROM            peers
-        LEFT JOIN   three_stars USING (match_id, puuid, character_id)
+        LEFT JOIN   three_stars USING (match_id, puuid, unit_id)
     GROUP BY
         peers.tft_set_number, peers.channel_key, peers.patch_key, peers.itemized_leveling_pattern,
-        peers.character_id, peers.peer_set
+        peers.unit_id, peers.peer_set
 ),
 
 kept AS (
@@ -77,13 +77,13 @@ kept AS (
         LOGICAL_OR(peer_shares.three_star_share >= {{ var('reroll_support_min_share', 0.5) }}) AS keeps_reroll
     FROM            supported
         INNER JOIN  peer_shares
-            USING (tft_set_number, channel_key, patch_key, itemized_leveling_pattern, character_id, peer_set)
+            USING (tft_set_number, channel_key, patch_key, itemized_leveling_pattern, unit_id, peer_set)
     GROUP BY supported.match_id, supported.puuid
 )
 
 SELECT
     slots.* EXCEPT (
-        channel_key, patch_key, reroll_support_character_ids, itemized_leveling_pattern, leveling_pattern
+        channel_key, patch_key, reroll_support_unit_ids, itemized_leveling_pattern, leveling_pattern
     ),
     IF(kept.keeps_reroll = FALSE, slots.itemized_leveling_pattern, slots.leveling_pattern) AS leveling_pattern
 FROM            slots

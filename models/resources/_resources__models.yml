@@ -137,8 +137,9 @@ models:
 
   - name: board_fragments
     description: >
-      One row per board and fielded shop unit (highest star level if fielded
-      more than once), tagged with its fragment: core (in board_cores'
+      One row per board and fielded shop unit (unit_id, so a hero form is a
+      unit of its own; highest star level if fielded more than once), tagged
+      with its fragment: core (in board_cores'
       core_set), cap (in cap_set) or shell (anything else). target_tier is
       the star level the unit aims for on the board's leveling pattern: 3 on
       a reroll pattern for units costing no more than the pattern's reroll
@@ -147,7 +148,7 @@ models:
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
-            combination_of_columns: [match_id, puuid, character_id]
+            combination_of_columns: [match_id, puuid, unit_id]
 
   - name: board_families
     description: >
@@ -229,7 +230,8 @@ models:
   - name: comp_cap_supports
     description: >
       For each family (board_families), cap and unit outside the board's
-      target-star set, per set, channel, patch
+      target-star set, by unit_id (API name and role, so a hero form is a
+      unit of its own), per set, channel, patch
       and leveling pattern: how often the unit is on boards with that cap
       (rate_with_cap) against how often it's on the family's other boards at
       the same level (expected_rate), and whether it shares a trait with the
@@ -239,7 +241,7 @@ models:
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
-            combination_of_columns: [tft_set_number, channel, patch, leveling_pattern, family, cap_character_id, character_id]
+            combination_of_columns: [tft_set_number, channel, patch, leveling_pattern, family, cap_unit_id, unit_id]
 
   - name: comp_resource_profiles
     description: >
@@ -866,23 +868,26 @@ unit_tests:
           - {set_num: 19, carry_cost: 4, leveling_pattern: fast_8}
       - input: ref('seed_annotated_units')
         rows:
-          - {match_id: M1, puuid: a, character_id: A, tier: 3, rarity: 3, shop_unit: true}
-          - {match_id: M1, puuid: a, character_id: B, tier: 2, rarity: 4, shop_unit: true}
+          - {match_id: M1, puuid: a, character_id: A, unit_id: A, tier: 3, rarity: 3, shop_unit: true}
+          - {match_id: M1, puuid: a, character_id: B, unit_id: B, tier: 2, rarity: 4, shop_unit: true}
           # fielded twice: counts once, at its higher star level
-          - {match_id: M1, puuid: a, character_id: C, tier: 1, rarity: 1, shop_unit: true}
-          - {match_id: M1, puuid: a, character_id: C, tier: 2, rarity: 1, shop_unit: true}
-          - {match_id: M1, puuid: a, character_id: E, tier: 1, rarity: 7, shop_unit: true}
-          - {match_id: M1, puuid: a, character_id: T, tier: 1, rarity: 1, shop_unit: false}
-          - {match_id: M1, puuid: b, character_id: A, tier: 2, rarity: 3, shop_unit: true}
-          - {match_id: M1, puuid: b, character_id: B, tier: 2, rarity: 4, shop_unit: true}
+          - {match_id: M1, puuid: a, character_id: C, unit_id: C, tier: 1, rarity: 1, shop_unit: true}
+          - {match_id: M1, puuid: a, character_id: C, unit_id: C, tier: 2, rarity: 1, shop_unit: true}
+          - {match_id: M1, puuid: a, character_id: E, unit_id: E, tier: 1, rarity: 7, shop_unit: true}
+          - {match_id: M1, puuid: a, character_id: T, unit_id: T, tier: 1, rarity: 1, shop_unit: false}
+          - {match_id: M1, puuid: b, character_id: A, unit_id: A, tier: 2, rarity: 3, shop_unit: true}
+          - {match_id: M1, puuid: b, character_id: B, unit_id: B, tier: 2, rarity: 4, shop_unit: true}
+          # A's hero form is a unit of its own, so it's not b's core A
+          - {match_id: M1, puuid: b, character_id: A, unit_id: A_HERO, tier: 2, rarity: 3, shop_unit: true}
     expect:
       rows:
-        - {puuid: a, character_id: A, tier: 3, fragment: core, target_tier: 3}
-        - {puuid: a, character_id: B, tier: 2, fragment: core, target_tier: 2}
-        - {puuid: a, character_id: C, tier: 2, fragment: shell, target_tier: 3}
-        - {puuid: a, character_id: E, tier: 1, fragment: cap, target_tier: 1}
-        - {puuid: b, character_id: A, tier: 2, fragment: shell, target_tier: 2}
-        - {puuid: b, character_id: B, tier: 2, fragment: core, target_tier: 2}
+        - {puuid: a, character_id: A, unit_id: A, tier: 3, fragment: core, target_tier: 3}
+        - {puuid: a, character_id: B, unit_id: B, tier: 2, fragment: core, target_tier: 2}
+        - {puuid: a, character_id: C, unit_id: C, tier: 2, fragment: shell, target_tier: 3}
+        - {puuid: a, character_id: E, unit_id: E, tier: 1, fragment: cap, target_tier: 1}
+        - {puuid: b, character_id: A, unit_id: A, tier: 2, fragment: shell, target_tier: 2}
+        - {puuid: b, character_id: B, unit_id: B, tier: 2, fragment: core, target_tier: 2}
+        - {puuid: b, character_id: A, unit_id: A_HERO, tier: 2, fragment: shell, target_tier: 2}
 
   - name: board_families_walk_core_trees
     model: board_families
@@ -1107,25 +1112,25 @@ unit_tests:
           - {match_id: PBE1_1, puuid: d, tft_set_number: 19, channel: pbe, patch: "19.1", leveling_pattern: fast_8, core_set: T + X, family: T + X}
       - input: ref('board_cores')
         rows:
-          - {match_id: PBE1_1, puuid: a, cap_character_id: C}
-          - {match_id: PBE1_1, puuid: b, cap_character_id: C}
-          - {match_id: PBE1_1, puuid: c, cap_character_id: null}
-          - {match_id: PBE1_1, puuid: d, cap_character_id: null}
+          - {match_id: PBE1_1, puuid: a, cap_character_id: C, cap_unit_id: C}
+          - {match_id: PBE1_1, puuid: b, cap_character_id: C, cap_unit_id: C}
+          - {match_id: PBE1_1, puuid: c, cap_character_id: null, cap_unit_id: null}
+          - {match_id: PBE1_1, puuid: d, cap_character_id: null, cap_unit_id: null}
       - input: ref('seed_annotated_units')
         rows:
-          - {match_id: PBE1_1, puuid: a, character_id: X, shop_unit: true}
-          - {match_id: PBE1_1, puuid: a, character_id: T, shop_unit: true}
-          - {match_id: PBE1_1, puuid: a, character_id: C, shop_unit: true}
-          - {match_id: PBE1_1, puuid: a, character_id: S, shop_unit: true}
-          - {match_id: PBE1_1, puuid: a, character_id: F, shop_unit: true}
-          - {match_id: PBE1_1, puuid: b, character_id: X, shop_unit: true}
-          - {match_id: PBE1_1, puuid: b, character_id: T, shop_unit: true}
-          - {match_id: PBE1_1, puuid: b, character_id: C, shop_unit: true}
-          - {match_id: PBE1_1, puuid: b, character_id: S, shop_unit: true}
-          - {match_id: PBE1_1, puuid: c, character_id: X, shop_unit: true}
-          - {match_id: PBE1_1, puuid: c, character_id: S, shop_unit: true}
-          - {match_id: PBE1_1, puuid: d, character_id: X, shop_unit: true}
-          - {match_id: PBE1_1, puuid: d, character_id: T, shop_unit: true}
+          - {match_id: PBE1_1, puuid: a, character_id: X, unit_id: X, shop_unit: true}
+          - {match_id: PBE1_1, puuid: a, character_id: T, unit_id: T, shop_unit: true}
+          - {match_id: PBE1_1, puuid: a, character_id: C, unit_id: C, shop_unit: true}
+          - {match_id: PBE1_1, puuid: a, character_id: S, unit_id: S, shop_unit: true}
+          - {match_id: PBE1_1, puuid: a, character_id: F, unit_id: F, shop_unit: true}
+          - {match_id: PBE1_1, puuid: b, character_id: X, unit_id: X, shop_unit: true}
+          - {match_id: PBE1_1, puuid: b, character_id: T, unit_id: T, shop_unit: true}
+          - {match_id: PBE1_1, puuid: b, character_id: C, unit_id: C, shop_unit: true}
+          - {match_id: PBE1_1, puuid: b, character_id: S, unit_id: S, shop_unit: true}
+          - {match_id: PBE1_1, puuid: c, character_id: X, unit_id: X, shop_unit: true}
+          - {match_id: PBE1_1, puuid: c, character_id: S, unit_id: S, shop_unit: true}
+          - {match_id: PBE1_1, puuid: d, character_id: X, unit_id: X, shop_unit: true}
+          - {match_id: PBE1_1, puuid: d, character_id: T, unit_id: T, shop_unit: true}
       - input: ref('set_unit_traits')
         rows:
           - {source_object: a.gz, set_num: 19, api_name: C, trait_api_name: TR, num_trait_units: 2}
@@ -1133,9 +1138,9 @@ unit_tests:
           - {source_object: a.gz, set_num: 19, api_name: F, trait_api_name: FU, num_trait_units: 1}
     expect:
       rows:
-        - {family: T + X, cap_character_id: C, character_id: S, num_capped_boards: 2, rate_with_cap: 1.0, expected_rate: 0.0, shares_trait: true, is_support: true}
+        - {family: T + X, cap_unit_id: C, cap_character_id: C, unit_id: S, character_id: S, num_capped_boards: 2, rate_with_cap: 1.0, expected_rate: 0.0, shares_trait: true, is_support: true}
         # lifted but shares no trait with the cap
-        - {family: T + X, cap_character_id: C, character_id: F, num_capped_boards: 2, rate_with_cap: 0.5, expected_rate: 0.0, shares_trait: false, is_support: false}
+        - {family: T + X, cap_unit_id: C, cap_character_id: C, unit_id: F, character_id: F, num_capped_boards: 2, rate_with_cap: 0.5, expected_rate: 0.0, shares_trait: false, is_support: false}
 
   - name: comp_resource_profiles_by_pattern_carry_and_family
     model: comp_resource_profiles

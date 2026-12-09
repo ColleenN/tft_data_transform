@@ -73,7 +73,7 @@ FROM            match_revisions AS matches
 )
 
 -- A mid-patch release (19.1b, say) keeps its patch number in the deploy data,
--- so seed_patch_labels relabels matches from its first revision on.
+-- so patch_releases relabels matches from its first revision on.
 SELECT
     resolved.match_id,
     resolved.tft_set_number,
@@ -86,7 +86,7 @@ SELECT
     resolved.reference_source_object,
     resolved.reference_match
 FROM            resolved
-    LEFT JOIN   {{ ref('seed_patch_labels') }} AS labels
+    LEFT JOIN   {{ ref('patch_releases') }} AS labels
         ON labels.set_num = resolved.tft_set_number
         AND labels.channel = resolved.channel
         AND labels.patch = resolved.base_patch

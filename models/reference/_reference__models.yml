@@ -16,13 +16,24 @@ models:
       capture fall back to the set's oldest capture. reference_match is exact,
       earlier_build, oldest_snapshot, or NULL when nothing applies. base_patch
       is the deployed build's patch, or the capture's when no deploy is known;
-      patch is the same, except that builds from a seed_patch_labels revision
-      on carry that row's label (19.1b) instead.
+      patch is the same, except that builds from a patch_releases revision
+      on carry that release's label (19.1b) instead.
     columns:
       - name: match_id
         data_tests:
           - unique
           - not_null
+
+  - name: patch_releases
+    description: >
+      Mid-patch releases: builds from which a patch's matches get the next
+      letter (19.1b, 19.1c). A build counts when capture_changes says it
+      changed the game data within its patch, or when seed_patch_labels lists
+      it. Letters count up from b in revision order per set, channel and patch.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [set_num, channel, patch, from_revision]
 
   - name: reference_items
     description: >
@@ -30,6 +41,37 @@ models:
       seed: one row per item with a count column per item type and component.
 
 unit_tests:
+  - name: patch_releases_letters
+    model: patch_releases
+    given:
+      - input: source('tft_reference', 'capture_changes')
+        rows:
+          # first client capture: nothing to compare with
+          - {channel: live, patch: "19.1", revision: 6072346, new_patch: true, data_changed: false}
+          - {channel: live, patch: "19.1", revision: 6086653, new_patch: false, data_changed: false}
+          - {channel: live, patch: "19.1", revision: 6110175, new_patch: false, data_changed: true}
+          # the same build captured again
+          - {channel: live, patch: "19.1", revision: 6110175, new_patch: false, data_changed: true}
+          - {channel: live, patch: "19.2", revision: 6200000, new_patch: true, data_changed: true}
+          - {channel: live, patch: "19.2", revision: 6210000, new_patch: false, data_changed: true}
+          # no loaded capture for this revision
+          - {channel: live, patch: "19.2", revision: 6220000, new_patch: false, data_changed: true}
+      - input: ref('reference_snapshots')
+        rows:
+          - {channel: live, set_number: 19, revision: 6072346}
+          - {channel: live, set_number: 19, revision: 6086653}
+          - {channel: live, set_number: 19, revision: 6110175}
+          - {channel: live, set_number: 19, revision: 6200000}
+          - {channel: live, set_number: 19, revision: 6210000}
+      - input: ref('seed_patch_labels')
+        rows:
+          - {set_num: 19, channel: live, patch: "19.1", from_revision: 6072346}
+    expect:
+      rows:
+        - {set_num: 19, channel: live, patch: "19.1", from_revision: 6072346, patch_label: 19.1b}
+        - {set_num: 19, channel: live, patch: "19.1", from_revision: 6110175, patch_label: 19.1c}
+        - {set_num: 19, channel: live, patch: "19.2", from_revision: 6210000, patch_label: 19.2b}
+
   - name: reference_snapshots_revisions
     model: reference_snapshots
     given:
@@ -79,7 +121,7 @@ unit_tests:
           - {channel: pbe, set_number: 19, revision: 6018196, patch: "19.1", source_object: c.gz}
           - {channel: live, set_number: 19, revision: 7500000, patch: "19.2", source_object: live.gz}
           - {channel: live, set_number: 17, revision: null, patch: "16.22", source_object: old.gz}
-      - input: ref('seed_patch_labels')
+      - input: ref('patch_releases')
         rows:
           # builds from 6020000 on are 19.1b
           - {set_num: 19, channel: pbe, patch: "19.1", from_revision: 6020000, patch_label: 19.1b}

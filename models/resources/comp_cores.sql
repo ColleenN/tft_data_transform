@@ -1,7 +1,9 @@
 -- The core sets each family plays, per set, channel and patch. A board's core
 -- set and family come from board_families; the family's most common set is
 -- its standard core, and every other set is described by how it differs
--- from it, unit by unit (unit_id: API name and role).
+-- from it, unit by unit (unit_id: API name and role). is_preliminary marks
+-- patches still short of the full bar for a common core
+-- (family_core_thresholds), whose families can still change as boards come in.
 
 WITH boards AS (
     SELECT
@@ -75,5 +77,8 @@ SELECT
     family_share,
     avg_placement,
     top_4_rate,
-    cap_rate
-FROM compared
+    cap_rate,
+    bars.min_core_boards,
+    bars.is_preliminary
+FROM            compared
+    INNER JOIN  {{ ref('family_core_thresholds') }} AS bars USING (tft_set_number, channel, patch)

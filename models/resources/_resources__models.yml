@@ -154,6 +154,21 @@ models:
           arguments:
             combination_of_columns: [match_id, puuid, unit_id]
 
+  - name: family_core_thresholds
+    description: >
+      The bar a core set must reach to count as common in the family trees
+      (core_shell_profiles, core_parents), per set, channel and patch.
+      min_core_boards is var('family_core_min_share') (0.0005) of the
+      patch's boards (patch_boards; boards still undetermined or with no carry
+      left out), clamped between var('family_core_floor_boards') (10) and
+      var('family_core_min_boards') (50), so a new patch gets families early
+      and the bar rises as its boards come in. is_preliminary marks patches
+      still below the full bar.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [tft_set_number, channel, patch]
+
   - name: board_families
     description: >
       Each board's family, the root of its core's tree. Per set, channel,
@@ -225,7 +240,9 @@ models:
       standard core (variant_type = standard); other sets list the units
       they add and drop against it and are a swap (one in, one out), extra
       (one added), missing (one dropped) or other. cap_rate is the share of
-      the set's boards that also had a cap.
+      the set's boards that also had a cap. min_core_boards and
+      is_preliminary come from family_core_thresholds: families in a
+      preliminary patch were built under a lower bar and can still change.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -1162,12 +1179,50 @@ unit_tests:
           - {match_id: PBE1_1, puuid: g, cap_character_id: null, cap_unit_id: null}
           - {match_id: PBE1_1, puuid: h, cap_character_id: null, cap_unit_id: null}
           - {match_id: PBE1_2, puuid: i, cap_character_id: null, cap_unit_id: null}
+      - input: ref('family_core_thresholds')
+        rows:
+          - {tft_set_number: 19, channel: pbe, patch: "19.1", patch_boards: 9, min_core_boards: 10, is_preliminary: true}
     expect:
       rows:
-        - {family: T + X + Y, core_set: T + X + Y, core_set_rank: 1, variant_type: standard, units_added: "", units_dropped: "", num_boards: 4, family_share: 0.5, avg_placement: 2.0, cap_rate: 0.5}
-        - {family: T + X + Y, core_set: T + W + X, core_set_rank: 2, variant_type: swap, units_added: W, units_dropped: Y, num_boards: 2, family_share: 0.25, avg_placement: 6.0, cap_rate: 0.0}
-        - {family: T + X + Y, core_set: T + W + X + Y, core_set_rank: 3, variant_type: extra, units_added: W, units_dropped: "", num_boards: 1, family_share: 0.125, avg_placement: 4.0, cap_rate: 0.0}
-        - {family: T + X + Y, core_set: T + X, core_set_rank: 4, variant_type: missing, units_added: "", units_dropped: Y, num_boards: 1, family_share: 0.125, avg_placement: 8.0, cap_rate: 0.0}
+        - {family: T + X + Y, core_set: T + X + Y, core_set_rank: 1, variant_type: standard, units_added: "", units_dropped: "", num_boards: 4, family_share: 0.5, avg_placement: 2.0, cap_rate: 0.5, is_preliminary: true}
+        - {family: T + X + Y, core_set: T + W + X, core_set_rank: 2, variant_type: swap, units_added: W, units_dropped: Y, num_boards: 2, family_share: 0.25, avg_placement: 6.0, cap_rate: 0.0, is_preliminary: true}
+        - {family: T + X + Y, core_set: T + W + X + Y, core_set_rank: 3, variant_type: extra, units_added: W, units_dropped: "", num_boards: 1, family_share: 0.125, avg_placement: 4.0, cap_rate: 0.0, is_preliminary: true}
+        - {family: T + X + Y, core_set: T + X, core_set_rank: 4, variant_type: missing, units_added: "", units_dropped: Y, num_boards: 1, family_share: 0.125, avg_placement: 8.0, cap_rate: 0.0, is_preliminary: true}
+
+  - name: family_core_thresholds_slide_with_patch_boards
+    model: family_core_thresholds
+    overrides:
+      vars:
+        family_core_min_share: 0.25
+        family_core_floor_boards: 2
+        family_core_min_boards: 3
+    given:
+      - input: ref('board_fragments')
+        rows:
+          # 19.1: four boards, one with two units, plus an undetermined board that doesn't count
+          - {match_id: M1, puuid: a, tft_set_number: 19, channel: live, patch: "19.1", leveling_pattern: fast_8}
+          - {match_id: M1, puuid: a, tft_set_number: 19, channel: live, patch: "19.1", leveling_pattern: fast_8}
+          - {match_id: M1, puuid: b, tft_set_number: 19, channel: live, patch: "19.1", leveling_pattern: fast_8}
+          - {match_id: M1, puuid: c, tft_set_number: 19, channel: live, patch: "19.1", leveling_pattern: reroll_5}
+          - {match_id: M1, puuid: d, tft_set_number: 19, channel: live, patch: "19.1", leveling_pattern: fast_9}
+          - {match_id: M1, puuid: e, tft_set_number: 19, channel: live, patch: "19.1", leveling_pattern: undetermined}
+          # 19.1b: twelve boards, a quarter of which reaches the full bar
+          - {match_id: M2, puuid: a, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8}
+          - {match_id: M2, puuid: b, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8}
+          - {match_id: M2, puuid: c, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8}
+          - {match_id: M2, puuid: d, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8}
+          - {match_id: M2, puuid: e, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8}
+          - {match_id: M2, puuid: f, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8}
+          - {match_id: M2, puuid: g, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8}
+          - {match_id: M2, puuid: h, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8}
+          - {match_id: M3, puuid: a, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8}
+          - {match_id: M3, puuid: b, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8}
+          - {match_id: M3, puuid: c, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8}
+          - {match_id: M3, puuid: d, tft_set_number: 19, channel: live, patch: "19.1b", leveling_pattern: fast_8}
+    expect:
+      rows:
+        - {tft_set_number: 19, channel: live, patch: "19.1", patch_boards: 4, min_core_boards: 2, is_preliminary: true}
+        - {tft_set_number: 19, channel: live, patch: "19.1b", patch_boards: 12, min_core_boards: 3, is_preliminary: false}
 
   - name: comp_cap_supports_lift_at_same_level
     model: comp_cap_supports

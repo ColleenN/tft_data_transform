@@ -1,8 +1,9 @@
 -- How each common core's boards fill their shell. Per set, channel, patch and
--- leveling pattern, for every core set (board_fragments) with at least
--- var('family_core_min_boards') boards and every unit (unit_id) in their shells: the
--- share of the core's boards fielding the unit in their shell (rate), and
--- its lift, that share minus the share of the pattern's other boards that do.
+-- leveling pattern, for every core set (board_fragments) with at least its
+-- patch's min_core_boards (family_core_thresholds) boards and every unit
+-- (unit_id) in their shells: the share of the core's boards fielding the
+-- unit in their shell (rate), and its lift, that share minus the share of the
+-- pattern's other boards that do.
 -- Boards still undetermined or with no carry are left out.
 
 {% set keys = 'tft_set_number, channel, patch, leveling_pattern' %}
@@ -26,11 +27,15 @@ pattern_boards AS (
 ),
 
 cores AS (
-    SELECT {{ keys }}, core_set, COUNT(*) AS num_boards
-    FROM boards
-    WHERE core_set != ''
-    GROUP BY {{ keys }}, core_set
-    HAVING COUNT(*) >= {{ var('family_core_min_boards', 50) }}
+    SELECT counts.*
+    FROM (
+        SELECT {{ keys }}, core_set, COUNT(*) AS num_boards
+        FROM boards
+        WHERE core_set != ''
+        GROUP BY {{ keys }}, core_set
+    ) AS counts
+        INNER JOIN  {{ ref('family_core_thresholds') }} AS bars USING (tft_set_number, channel, patch)
+    WHERE counts.num_boards >= bars.min_core_boards
 ),
 
 pattern_shells AS (

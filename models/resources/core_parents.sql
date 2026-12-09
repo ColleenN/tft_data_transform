@@ -1,7 +1,7 @@
 -- Each common core's parent in its family tree; board_families walks the
 -- parents up to a family. Per set, channel, patch and leveling pattern, a core
--- set (board_fragments) with at least var('family_core_min_boards') boards
--- can take as parent a more common such core that it appears with, meaning
+-- set (board_fragments) with at least its patch's min_core_boards
+-- (family_core_thresholds) boards can take as parent a more common such core that it appears with, meaning
 -- both are subsets of one such core: Vayne + Zac and Graves + Yorick appear
 -- together inside Graves + Vayne + Yorick + Zac, while two comps nobody plays
 -- on one board never do. A candidate qualifies either way:
@@ -28,11 +28,15 @@ WITH boards AS (
 ),
 
 cores AS (
-    SELECT {{ keys }}, core_set, SPLIT(core_set, ' + ') AS unit_ids, COUNT(*) AS num_boards
-    FROM boards
-    WHERE core_set != ''
-    GROUP BY {{ keys }}, core_set
-    HAVING COUNT(*) >= {{ var('family_core_min_boards', 50) }}
+    SELECT counts.*
+    FROM (
+        SELECT {{ keys }}, core_set, SPLIT(core_set, ' + ') AS unit_ids, COUNT(*) AS num_boards
+        FROM boards
+        WHERE core_set != ''
+        GROUP BY {{ keys }}, core_set
+    ) AS counts
+        INNER JOIN  {{ ref('family_core_thresholds') }} AS bars USING (tft_set_number, channel, patch)
+    WHERE counts.num_boards >= bars.min_core_boards
 ),
 
 core_units AS (

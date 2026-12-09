@@ -105,7 +105,6 @@ seeds:
         channel: string
         patch: string
         from_revision: int64
-        patch_label: string
         note: string
     seed_round_schedule:
       +column_types:

@@ -25,6 +25,12 @@ sources:
         description: One row per item and component, with how many of that component it takes.
       - name: loaded_captures
         description: One row per capture the loader has loaded or skipped.
+      - name: capture_changes
+        description: >
+          One row per client build capture: whether it starts a new patch
+          (new_patch) and whether it changed units, traits, items or augments
+          since the channel's previous build (data_changed), from the build
+          archive's comparison.
       - name: client_deploys
         description: >
           Client builds published to each version set (live-<region> or

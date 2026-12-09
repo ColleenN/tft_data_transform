@@ -27,11 +27,10 @@ seeds:
 
   - name: seed_patch_labels
     description: >
-      Mid-patch releases (B patches and the like) that keep the same patch
-      number in the client's deploy data. Matches on a channel's builds from
-      from_revision on are labeled patch_label instead of patch, so the models
-      compare them separately; the newest row at or below a match's revision
-      wins.
+      Mid-patch releases (B patches and the like) to letter by hand, for
+      builds with no change record in capture_changes (ones archived before
+      the archive compared builds). Each row starts a new letter from
+      from_revision on, alongside the ones patch_releases finds itself.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:

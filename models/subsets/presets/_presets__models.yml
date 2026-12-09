@@ -3,9 +3,10 @@ version: 2
 models:
   - name: preset_one_emblem
     description: >
-      Boards holding exactly one emblem, leaving out emblem-granter boards
-      (has_emblem_granter: Smeech, or a trait's late emblem reward), whose
-      emblem may not be a choice.
+      Boards holding one emblem beyond what a granter gives them: exactly one
+      emblem, or exactly two on emblem-granter boards (has_emblem_granter:
+      Smeech, or a trait's late emblem reward), counting one as the
+      granter's.
   - name: preset_lobby_three_emblems
     description: >
       Every board in lobbies where each board, AFK-suspected ones and early
@@ -32,7 +33,7 @@ models:
       Groups too small to fit within a preset are left out.
 
 unit_tests:
-  - name: preset_one_emblem_drops_granters
+  - name: preset_one_emblem_counts_granter_emblem
     model: preset_one_emblem
     given:
       - input: ref('comp_board_inputs')
@@ -41,9 +42,12 @@ unit_tests:
           - {match_id: M1, puuid: b, emblems: 1, has_emblem_granter: true}
           - {match_id: M1, puuid: c, emblems: 0, has_emblem_granter: false}
           - {match_id: M1, puuid: d, emblems: 2, has_emblem_granter: false}
+          - {match_id: M1, puuid: e, emblems: 2, has_emblem_granter: true}
+          - {match_id: M1, puuid: f, emblems: 3, has_emblem_granter: true}
     expect:
       rows:
         - {match_id: M1, puuid: a}
+        - {match_id: M1, puuid: e}
 
   - name: preset_lobby_three_emblems_needs_every_board
     model: preset_lobby_three_emblems

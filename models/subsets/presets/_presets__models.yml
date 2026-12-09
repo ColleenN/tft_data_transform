@@ -20,7 +20,9 @@ models:
   - name: preset_other_emblems
     description: >
       Every board with emblems that the other emblem presets leave out: two
-      or more emblems without a granter, three or more with one.
+      or more emblems without a granter, three or more with one. Lobbies
+      where every board holds three or more (preset_lobby_three_emblems)
+      are left out.
   - name: preset_lobby_three_emblems
     description: >
       Every board in lobbies where each board, AFK-suspected ones and early
@@ -73,6 +75,10 @@ unit_tests:
           - {match_id: M1, puuid: c, emblems: 2, has_emblem_granter: true}
           - {match_id: M1, puuid: d, emblems: 3, has_emblem_granter: true}
           - {match_id: M1, puuid: e, emblems: 0, has_emblem_granter: true}
+          - {match_id: M2, puuid: f, emblems: 4, has_emblem_granter: false}
+      - input: ref('preset_lobby_three_emblems')
+        rows:
+          - {match_id: M2, puuid: f}
     expect:
       rows:
         - {match_id: M1, puuid: b}

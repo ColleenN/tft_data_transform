@@ -71,6 +71,11 @@ seeds:
         match_item_api_name: string
         item_api_name: string
         note: string
+    seed_utility_items:
+      +column_types:
+        set_num: int64
+        item_api_name: string
+        effect: string
     seed_hero_role_overrides:
       +column_types:
         set_num: int64

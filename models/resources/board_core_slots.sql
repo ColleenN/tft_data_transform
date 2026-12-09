@@ -1,5 +1,12 @@
 -- A board's units split into its core and its cap, counting full items only
--- (everything but loose components; emblems count). Units are identified by
+-- (everything but loose components and Thief's Gloves; emblems count).
+-- A unit holding var('utility_holder_min_items') or more utility items
+-- (seed_utility_items) is an item holder when another unit on its side
+-- holds var('core_min_full_items') or more other full items: a carry would
+-- take three stat items over those if it could, so the utility went to
+-- whoever was left. Item holders sit in the shell, neither core nor cap.
+-- A main unit holding utility items because nobody else has better ones
+-- stays as it is. Units are identified by
 -- unit_id, API name and role together, so a hero augment's unit in its hero
 -- form (seed_annotated_units) is a different unit from its base form. A unit
 -- is a tank when its unit_role is a tank role, and a carry otherwise,
@@ -74,20 +81,40 @@
 
 WITH unit_items AS (
     SELECT
-        match_id, puuid, character_id, tier, unit_instance_index,
-        COUNTIF(IFNULL(num_components, 0) = 0) AS full_items
-    FROM {{ ref('seed_annotated_unit_items') }}
-    GROUP BY match_id, puuid, character_id, tier, unit_instance_index
+        items.match_id, items.puuid, items.character_id, items.tier, items.unit_instance_index,
+        COUNTIF(IFNULL(items.num_components, 0) = 0 AND IFNULL(items.num_tg_items, 0) = 0) AS full_items,
+        COUNTIF(IFNULL(items.num_components, 0) = 0 AND utility.item_api_name IS NOT NULL) AS utility_items
+    FROM            {{ ref('seed_annotated_unit_items') }} AS items
+        LEFT JOIN   {{ ref('seed_annotated_boards') }} AS boards USING (match_id, puuid)
+        LEFT JOIN   {{ ref('seed_utility_items') }} AS utility
+            ON utility.set_num = boards.tft_set_number
+            AND utility.item_api_name = items.item_api_name
+    GROUP BY items.match_id, items.puuid, items.character_id, items.tier, items.unit_instance_index
 ),
 
-itemized_units AS (
+itemized_candidates AS (
     SELECT
         units.match_id, units.puuid, units.character_id, units.unit_id, units.tier, units.rarity AS cost,
         unit_items.full_items,
+        unit_items.utility_items,
         IF(IFNULL(units.unit_role, '') LIKE '%Tank%', 'tank', 'carry') AS side
     FROM            {{ ref('seed_annotated_units') }} AS units
         INNER JOIN  unit_items USING (match_id, puuid, character_id, tier, unit_instance_index)
     WHERE units.shop_unit AND unit_items.full_items > 0
+),
+
+itemized_units AS (
+    SELECT * EXCEPT (utility_items, has_stat_items, side_stat_holders)
+    FROM (
+        SELECT
+            *,
+            full_items - utility_items >= {{ core_min_full_items }} AS has_stat_items,
+            COUNTIF(full_items - utility_items >= {{ core_min_full_items }})
+                OVER (PARTITION BY match_id, puuid, side) AS side_stat_holders
+        FROM itemized_candidates
+    )
+    WHERE utility_items < {{ var('utility_holder_min_items', 2) }}
+        OR side_stat_holders - IF(has_stat_items, 1, 0) = 0
 ),
 
 itemized_core_costs AS (

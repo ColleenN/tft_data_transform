@@ -54,7 +54,11 @@ models:
   - name: board_core_slots
     description: >
       Each board's core and cap, counting full items only (everything but
-      loose components; emblems count). Units are identified by unit_id, API
+      loose components and Thief's Gloves; emblems count). A unit holding
+      var('utility_holder_min_items') (2) or more utility items
+      (seed_utility_items) is an item holder, and sits in the shell, when
+      another unit on its side holds var('core_min_full_items') or more other
+      full items. Units are identified by unit_id, API
       name and role together (seed_annotated_units), so a hero augment's unit
       in its hero form is a unit of its own. Tanks are units whose unit_role
       is a tank role; every other unit, fighters and hero forms included, is
@@ -601,6 +605,8 @@ unit_tests:
           - {match_id: PBE1_1, puuid: t, tft_set_number: 19, last_round: 26}
           - {match_id: PBE1_1, puuid: u, tft_set_number: 19, last_round: 26}
           - {match_id: PBE1_1, puuid: v, tft_set_number: 19, last_round: 26}
+      - input: ref('seed_utility_items')
+        rows: []
       - input: ref('seed_round_schedule')
         rows:
           - {set_num: 19, round_num: 14, stage: 3}
@@ -674,6 +680,8 @@ unit_tests:
           - {match_id: LIVE1_1, puuid: a, tft_set_number: 19, last_round: 40}
           - {match_id: LIVE1_1, puuid: b, tft_set_number: 19, last_round: 40}
           - {match_id: LIVE1_1, puuid: c, tft_set_number: 19, last_round: 40}
+      - input: ref('seed_utility_items')
+        rows: []
       - input: ref('seed_round_schedule')
         rows:
           - {set_num: 19, round_num: 40, stage: 7}
@@ -737,6 +745,8 @@ unit_tests:
           - {match_id: LIVE1_1, puuid: c, tft_set_number: 19, last_round: 40}
           - {match_id: LIVE1_1, puuid: d, tft_set_number: 19, last_round: 40}
           - {match_id: LIVE1_1, puuid: e, tft_set_number: 19, last_round: 40}
+      - input: ref('seed_utility_items')
+        rows: []
       - input: ref('seed_round_schedule')
         rows:
           - {set_num: 19, round_num: 40, stage: 7}
@@ -753,6 +763,69 @@ unit_tests:
         - {puuid: c, main_carry_character_id: A, core_set: A, target_star_set: A, cap_character_id: null, cap_full_items: null, tank_cap_character_id: BIGTANK, cap_set: BIGTANK, leveling_pattern: fast_8}
         - {puuid: d, main_carry_character_id: A, core_set: A, target_star_set: A, cap_character_id: Z, cap_full_items: 2, tank_cap_character_id: null, cap_set: SONA + Z, leveling_pattern: fast_8}
         - {puuid: e, main_carry_character_id: null, core_set: "", target_star_set: "", cap_character_id: SONA, cap_full_items: 2, tank_cap_character_id: null, cap_set: SONA, leveling_pattern: no_carry}
+
+  - name: board_core_slots_utility_holders_drop_to_shell
+    model: board_core_slots
+    given:
+      - input: ref('seed_annotated_unit_items')
+        rows:
+          # a: 3-cost B holds Void Staff and Morello beside 4-cost K's three stat items, so B is an item holder
+          - {match_id: LIVE1_1, puuid: a, character_id: B, tier: 2, unit_instance_index: 1, num_components: 0, item_api_name: DA_VOIDSTAFF, num_tg_items: 0}
+          - {match_id: LIVE1_1, puuid: a, character_id: B, tier: 2, unit_instance_index: 1, num_components: 0, item_api_name: DA_MORELLONOMICON, num_tg_items: 0}
+          - {match_id: LIVE1_1, puuid: a, character_id: K, tier: 2, unit_instance_index: 1, num_components: 0, item_api_name: DA_GUINSOO, num_tg_items: 0}
+          - {match_id: LIVE1_1, puuid: a, character_id: K, tier: 2, unit_instance_index: 1, num_components: 0, item_api_name: DA_JEWELEDGAUNTLET, num_tg_items: 0}
+          - {match_id: LIVE1_1, puuid: a, character_id: K, tier: 2, unit_instance_index: 1, num_components: 0, item_api_name: DA_STRIKERSFLAIL, num_tg_items: 0}
+          # b: 4-cost S holds the same two plus a stat item, but no other carry has stat items, so S stays main carry
+          - {match_id: LIVE1_1, puuid: b, character_id: S, tier: 2, unit_instance_index: 1, num_components: 0, item_api_name: DA_VOIDSTAFF, num_tg_items: 0}
+          - {match_id: LIVE1_1, puuid: b, character_id: S, tier: 2, unit_instance_index: 1, num_components: 0, item_api_name: DA_MORELLONOMICON, num_tg_items: 0}
+          - {match_id: LIVE1_1, puuid: b, character_id: S, tier: 2, unit_instance_index: 1, num_components: 0, item_api_name: DA_RABADONS, num_tg_items: 0}
+          # c: tank L holds Evenshroud, Sunfire and Sterak's beside tank R's three stat items, so L is an item holder
+          - {match_id: LIVE1_1, puuid: c, character_id: K, tier: 2, unit_instance_index: 1, num_components: 0, item_api_name: DA_GUINSOO, num_tg_items: 0}
+          - {match_id: LIVE1_1, puuid: c, character_id: K, tier: 2, unit_instance_index: 1, num_components: 0, item_api_name: DA_JEWELEDGAUNTLET, num_tg_items: 0}
+          - {match_id: LIVE1_1, puuid: c, character_id: R, tier: 2, unit_instance_index: 1, num_components: 0, item_api_name: DA_GARGOYLE, num_tg_items: 0}
+          - {match_id: LIVE1_1, puuid: c, character_id: R, tier: 2, unit_instance_index: 1, num_components: 0, item_api_name: DA_WARMOGS, num_tg_items: 0}
+          - {match_id: LIVE1_1, puuid: c, character_id: R, tier: 2, unit_instance_index: 1, num_components: 0, item_api_name: DA_SPIRITVISAGE, num_tg_items: 0}
+          - {match_id: LIVE1_1, puuid: c, character_id: L, tier: 2, unit_instance_index: 1, num_components: 0, item_api_name: DA_EVENSHROUD, num_tg_items: 0}
+          - {match_id: LIVE1_1, puuid: c, character_id: L, tier: 2, unit_instance_index: 1, num_components: 0, item_api_name: DA_SUNFIRECAPE, num_tg_items: 0}
+          - {match_id: LIVE1_1, puuid: c, character_id: L, tier: 2, unit_instance_index: 1, num_components: 0, item_api_name: DA_STERAKS, num_tg_items: 0}
+          # d: Thief's Gloves don't count, so 2-cost P's one item beats 4-cost T's Gloves
+          - {match_id: LIVE1_1, puuid: d, character_id: P, tier: 2, unit_instance_index: 1, num_components: 0, item_api_name: DA_RABADONS, num_tg_items: 0}
+          - {match_id: LIVE1_1, puuid: d, character_id: T, tier: 2, unit_instance_index: 1, num_components: 0, item_api_name: DA_THIEFSGLOVES, num_tg_items: 1}
+      - input: ref('seed_annotated_units')
+        rows:
+          - {match_id: LIVE1_1, puuid: a, character_id: B, tier: 2, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: B, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: a, character_id: K, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_MagicMarksman, unit_role: DA_Role_MagicMarksman, unit_id: K, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: b, character_id: S, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: S, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: c, character_id: K, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_MagicMarksman, unit_role: DA_Role_MagicMarksman, unit_id: K, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: c, character_id: R, tier: 2, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicTank, unit_role: DA_Role_MagicTank, unit_id: R, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: c, character_id: L, tier: 2, unit_instance_index: 1, rarity: 3, role: DA_Role_MagicTank, unit_role: DA_Role_MagicTank, unit_id: L, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: d, character_id: P, tier: 2, unit_instance_index: 1, rarity: 2, role: DA_Role_MagicCaster, unit_role: DA_Role_MagicCaster, unit_id: P, shop_unit: true}
+          - {match_id: LIVE1_1, puuid: d, character_id: T, tier: 2, unit_instance_index: 1, rarity: 4, role: DA_Role_AttackMarksman, unit_role: DA_Role_AttackMarksman, unit_id: T, shop_unit: true}
+      - input: ref('seed_annotated_boards')
+        rows:
+          - {match_id: LIVE1_1, puuid: a, tft_set_number: 19, last_round: 26}
+          - {match_id: LIVE1_1, puuid: b, tft_set_number: 19, last_round: 26}
+          - {match_id: LIVE1_1, puuid: c, tft_set_number: 19, last_round: 26}
+          - {match_id: LIVE1_1, puuid: d, tft_set_number: 19, last_round: 26}
+      - input: ref('seed_utility_items')
+        rows:
+          - {set_num: 19, item_api_name: DA_VOIDSTAFF, effect: shred}
+          - {set_num: 19, item_api_name: DA_MORELLONOMICON, effect: burn_wound}
+          - {set_num: 19, item_api_name: DA_EVENSHROUD, effect: sunder}
+          - {set_num: 19, item_api_name: DA_SUNFIRECAPE, effect: burn_wound}
+      - input: ref('seed_round_schedule')
+        rows:
+          - {set_num: 19, round_num: 26, stage: 5}
+      - input: ref('seed_leveling_patterns')
+        rows:
+          - {set_num: 19, carry_cost: 2, leveling_pattern: reroll_6}
+          - {set_num: 19, carry_cost: 4, leveling_pattern: fast_8}
+    expect:
+      rows:
+        - {puuid: a, main_carry_character_id: K, secondary_carry_character_id: null, main_tank_character_id: null, secondary_tank_character_id: null, core_set: K}
+        - {puuid: b, main_carry_character_id: S, secondary_carry_character_id: null, main_tank_character_id: null, secondary_tank_character_id: null, core_set: S}
+        - {puuid: c, main_carry_character_id: K, secondary_carry_character_id: null, main_tank_character_id: R, secondary_tank_character_id: null, core_set: K + R}
+        - {puuid: d, main_carry_character_id: P, secondary_carry_character_id: null, main_tank_character_id: null, secondary_tank_character_id: null, core_set: ""}
 
   - name: board_cores_keep_reroll_patterns_of_rerolled_units
     model: board_cores

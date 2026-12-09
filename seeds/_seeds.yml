@@ -11,6 +11,20 @@ seeds:
           arguments:
             combination_of_columns: [set_num, api_name]
 
+  - name: seed_utility_items
+    description: >
+      Items whose effect (Shred, Sunder, or Burn and Wound) is what a board
+      wants from them. They have lower stats to make up for it, so a carry
+      rarely holds more than one, and a unit holding several is usually an
+      item holder (board_core_slots). Radiant versions are listed too.
+      Descriptions in the reference data don't always mention the effect
+      (Void Staff and Last Whisper only list their stats), so this is kept
+      by hand.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [set_num, item_api_name]
+
   - name: seed_patch_labels
     description: >
       Mid-patch releases (B patches and the like) that keep the same patch

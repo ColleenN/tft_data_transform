@@ -193,10 +193,28 @@ models:
       items. Craftable emblems and Tactician's items count only in their own
       category. The one-time categories also have *_vs_lobby columns, the
       board's count minus its lobby's average. has_emblem_granter marks
-      boards fielding a unit in var('emblem_granter_character_ids')
-      (Smeech in Set 19), and boards eliminated at or after a trait's late
-      emblem reward with enough of its units, per var('emblem_granter_traits')
-      (4+ Hyperpop from 6-3 in Set 19).
+      boards fielding a unit in var('emblem_granter_units') (Smeech in Set
+      19), and boards eliminated at or after a trait's late emblem reward
+      with enough of its units, per var('emblem_granter_traits') (4+ Hyperpop
+      from 6-3 in Set 19).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [match_id, puuid]
+
+  - name: board_emblem_sources
+    description: >
+      One row per board holding emblems: how many it holds, how many one of
+      its emblem granters could have handed out (possibly_granted_emblems,
+      assumed granted) and how many it must have chosen (chosen_emblems).
+      A unit granter can only give emblems of traits the board has at most
+      its max_trait_units of (Smeech: traits with 2 or fewer units, i.e.
+      not yet active); a trait granter only emblems of its emblem_traits
+      (Hyperpop: Choreographer, Swiftstriker, Arcanist, Frontman, Hitmaker),
+      one each. chosen_emblem_api_name is set when exactly one emblem was
+      chosen. sources_ambiguous marks boards with only trait granters but
+      more possibly granted emblems than granters, where which were chosen
+      is unknown. Trait counts are the end-of-game counts.
     data_tests:
       - dbt_utils.unique_combination_of_columns:
           arguments:
@@ -1019,6 +1037,48 @@ unit_tests:
         - {puuid: b, core_set: A + B + C, family: A + B, hit_family: false}
         - {puuid: c, core_set: A, family: A + B, hit_family: true}
         - {puuid: d, core_set: A + E, family: A + B, hit_family: true}
+
+  - name: board_emblem_sources_granter_rules
+    model: board_emblem_sources
+    given:
+      - input: ref('seed_annotated_boards')
+        rows:
+          - {match_id: M1, puuid: n, last_round: 30}
+          - {match_id: M1, puuid: s, last_round: 30}
+          - {match_id: M1, puuid: h, last_round: 35}
+          - {match_id: M1, puuid: a, last_round: 40}
+          - {match_id: M1, puuid: l, last_round: 30}
+      - input: ref('seed_annotated_units')
+        rows:
+          - {match_id: M1, puuid: s, character_id: DA_SMEECH19}
+      - input: ref('unpacked_traits')
+        rows:
+          # Slayer at 2 units: Smeech could have given it; Pentakill at 4: chosen
+          - {match_id: M1, puuid: s, name: DA_MOSHER19, num_units: 2}
+          - {match_id: M1, puuid: s, name: DA_PENTAKILL19, num_units: 4}
+          - {match_id: M1, puuid: h, name: DA_GLITTERBOMB19, num_units: 4}
+          # two Hyperpop-grantable emblems for one Hyperpop reward
+          - {match_id: M1, puuid: a, name: DA_GLITTERBOMB19, num_units: 5}
+          # knocked out before the Hyperpop reward: no granter
+          - {match_id: M1, puuid: l, name: DA_GLITTERBOMB19, num_units: 4}
+      - input: ref('seed_annotated_unit_items')
+        rows:
+          - {match_id: M1, puuid: n, character_id: U1, unit_instance_index: 1, item_instance_index: 1, item_api_name: SLAYER_EMBLEM, trait_granted: DA_Mosher19, num_emblems: 1}
+          - {match_id: M1, puuid: n, character_id: U1, unit_instance_index: 1, item_instance_index: 1, item_api_name: SWORD_ITEM, trait_granted: "", num_emblems: 0}
+          - {match_id: M1, puuid: s, character_id: U1, unit_instance_index: 1, item_instance_index: 1, item_api_name: SLAYER_EMBLEM, trait_granted: DA_Mosher19, num_emblems: 1}
+          - {match_id: M1, puuid: s, character_id: U2, unit_instance_index: 1, item_instance_index: 1, item_api_name: PENTAKILL_EMBLEM, trait_granted: DA_Pentakill19, num_emblems: 1}
+          - {match_id: M1, puuid: h, character_id: U1, unit_instance_index: 1, item_instance_index: 1, item_api_name: SWIFTSTRIKER_EMBLEM, trait_granted: DA_Swiftstriker19, num_emblems: 1}
+          - {match_id: M1, puuid: h, character_id: U1, unit_instance_index: 1, item_instance_index: 1, item_api_name: RENEGADE_EMBLEM, trait_granted: DA_Renegade19, num_emblems: 1}
+          - {match_id: M1, puuid: a, character_id: U1, unit_instance_index: 1, item_instance_index: 1, item_api_name: SWIFTSTRIKER_EMBLEM, trait_granted: DA_Swiftstriker19, num_emblems: 1}
+          - {match_id: M1, puuid: a, character_id: U2, unit_instance_index: 1, item_instance_index: 1, item_api_name: FRONTMAN_EMBLEM, trait_granted: DA_Frontman19, num_emblems: 1}
+          - {match_id: M1, puuid: l, character_id: U1, unit_instance_index: 1, item_instance_index: 1, item_api_name: SWIFTSTRIKER_EMBLEM, trait_granted: DA_Swiftstriker19, num_emblems: 1}
+    expect:
+      rows:
+        - {match_id: M1, puuid: n, emblems: 1, possibly_granted_emblems: 0, chosen_emblems: 1, chosen_emblem_api_name: SLAYER_EMBLEM, sources_ambiguous: false}
+        - {match_id: M1, puuid: s, emblems: 2, possibly_granted_emblems: 1, chosen_emblems: 1, chosen_emblem_api_name: PENTAKILL_EMBLEM, sources_ambiguous: false}
+        - {match_id: M1, puuid: h, emblems: 2, possibly_granted_emblems: 1, chosen_emblems: 1, chosen_emblem_api_name: RENEGADE_EMBLEM, sources_ambiguous: false}
+        - {match_id: M1, puuid: a, emblems: 2, possibly_granted_emblems: 2, chosen_emblems: 0, chosen_emblem_api_name: null, sources_ambiguous: true}
+        - {match_id: M1, puuid: l, emblems: 1, possibly_granted_emblems: 0, chosen_emblems: 1, chosen_emblem_api_name: SWIFTSTRIKER_EMBLEM, sources_ambiguous: false}
 
   - name: board_item_categories_counts_and_lobby
     model: board_item_categories

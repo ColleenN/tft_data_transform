@@ -6,11 +6,9 @@
 -- from one-time effects (augments, encounters) rather than accumulating round
 -- by round, so each also gets a *_vs_lobby column: the board's count minus
 -- its lobby's average. has_emblem_granter marks boards whose emblems partly
--- come from the board itself rather than from choices: boards fielding a
--- unit that hands out emblems over time (var('emblem_granter_character_ids')),
--- and boards that reached a trait's late emblem reward
--- (var('emblem_granter_traits'): the trait, its minimum unit count and the
--- first round of elimination by which boards reliably carry the emblem).
+-- come from the board itself rather than from choices: boards with any
+-- granter in emblem_granter_boards_query (units that hand out emblems over
+-- time, and traits whose late reward the board reached).
 
 WITH item_counts AS (
     SELECT
@@ -27,26 +25,9 @@ WITH item_counts AS (
     GROUP BY match_id, puuid
 ),
 
-{% set granter_traits = var('emblem_granter_traits', [
-    {'name': 'DA_GLITTERBOMB19', 'min_units': 4, 'from_round': 35}
-]) %}
-
 emblem_granters AS (
-    SELECT match_id, puuid
-    FROM {{ ref('seed_annotated_units') }}
-    WHERE character_id IN UNNEST({{ var('emblem_granter_character_ids', ['DA_SMEECH19']) }})
-
-    UNION DISTINCT
-
-    SELECT traits.match_id, traits.puuid
-    FROM            {{ ref('unpacked_traits') }} AS traits
-        INNER JOIN  {{ ref('seed_annotated_boards') }} AS boards USING (match_id, puuid)
-    WHERE
-    {%- for granter in granter_traits %}
-        (traits.name = '{{ granter.name }}' AND traits.num_units >= {{ granter.min_units }} AND boards.last_round >= {{ granter.from_round }}){{ ' OR' if not loop.last }}
-    {%- else %}
-        FALSE
-    {%- endfor %}
+    SELECT DISTINCT match_id, puuid
+    FROM ({{ emblem_granter_boards_query() }})
 ),
 
 boards AS (

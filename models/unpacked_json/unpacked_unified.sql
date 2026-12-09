@@ -1,4 +1,4 @@
-{{ config(materialized='incremental') }}
+{{ config(materialized='incremental', full_refresh=var('rebuild_unpacked', false)) }}
 
 SELECT 
     boards.match_id, boards.puuid, boards.tft_set_number, placement, level, gold_left, last_round, players_eliminated,

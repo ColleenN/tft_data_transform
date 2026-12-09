@@ -60,3 +60,91 @@ unit_tests:
         - {match_id: PBE1_1, character_id: DA_AHRI19, tier: 2}
         - {match_id: PBE1_1, character_id: DA_JINX19, tier: 1}
         - {match_id: NA1_1, character_id: DA_19_AHRI, tier: 1}
+
+  - name: unpacked_boards_every_patch_new_matches_only
+    model: unpacked_boards
+    overrides:
+      macros:
+        is_incremental: true
+      vars: {current_set: 19, use_pbe_data: false}
+    given:
+      - input: this
+        rows:
+          - {match_id: NA1_1, puuid: p}
+      - input: ref('unique_matches')
+        rows:
+          - {match_id: NA1_1, tft_set_number: 19, info: '{"participants": [{"puuid": "p"}]}'}
+          - {match_id: NA1_2, tft_set_number: 19, info: '{"participants": [{"puuid": "p"}, {"puuid": "q"}]}'}
+          - {match_id: NA1_3, tft_set_number: 19, info: '{"participants": [{"puuid": "p"}]}'}
+          - {match_id: NA1_4, tft_set_number: 18, info: '{"participants": [{"puuid": "p"}]}'}
+          - {match_id: NA1_5, tft_set_number: 19, info: '{"participants": [{"puuid": "p"}]}'}
+          - {match_id: PBE1_1, tft_set_number: 19, info: '{"participants": [{"puuid": "p"}]}'}
+      - input: ref('match_reference_snapshots')
+        rows:
+          - {match_id: NA1_1, channel: live, base_patch: "19.2"}
+          - {match_id: NA1_2, channel: live, base_patch: "19.2"}
+          # an older patch still gets unpacked
+          - {match_id: NA1_3, channel: live, base_patch: "19.1"}
+          - {match_id: NA1_4, channel: live, base_patch: "18.6"}
+          # waits until its build maps to a patch
+          - {match_id: NA1_5, channel: live, base_patch: null}
+          - {match_id: PBE1_1, channel: pbe, base_patch: "19.2"}
+    expect:
+      rows:
+        - {match_id: NA1_2, puuid: p}
+        - {match_id: NA1_2, puuid: q}
+        - {match_id: NA1_3, puuid: p}
+
+  - name: unpacked_units_new_matches_only
+    model: unpacked_units
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: this
+        rows:
+          - {match_id: NA1_1, puuid: p}
+      - input: ref('unpacked_boards')
+        rows:
+          - {match_id: NA1_1, puuid: p, tft_set_number: 19, unit_list: '[{"character_id": "TFT19_A", "tier": 1}]'}
+          - {match_id: NA1_2, puuid: p, tft_set_number: 19, unit_list: '[{"character_id": "TFT19_B", "tier": 2}]'}
+      - input: ref('seed_unit_aliases')
+        rows: []
+    expect:
+      rows:
+        - {match_id: NA1_2, character_id: TFT19_B, tier: 2}
+
+  - name: unpacked_unit_items_new_matches_only
+    model: unpacked_unit_items
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: this
+        rows:
+          - {match_id: NA1_1, puuid: p}
+      - input: ref('unpacked_units')
+        rows:
+          - {match_id: NA1_1, puuid: p, character_id: TFT19_A, tier: 1, unit_instance_index: 1, item_list: '["X"]'}
+          - {match_id: NA1_2, puuid: p, character_id: TFT19_B, tier: 2, unit_instance_index: 1, item_list: '["Y", "Y"]'}
+    expect:
+      rows:
+        - {match_id: NA1_2, item_api_name: Y, item_instance_index: 1}
+        - {match_id: NA1_2, item_api_name: Y, item_instance_index: 2}
+
+  - name: unpacked_traits_new_matches_only
+    model: unpacked_traits
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: this
+        rows:
+          - {match_id: NA1_1, puuid: p}
+      - input: ref('unpacked_boards')
+        rows:
+          - {match_id: NA1_1, puuid: p, trait_list: '[{"name": "TFT19_A", "num_units": 2, "tier_current": 1}]'}
+          - {match_id: NA1_2, puuid: p, trait_list: '[{"name": "TFT19_B", "num_units": 4, "tier_current": 2}]'}
+    expect:
+      rows:
+        - {match_id: NA1_2, name: TFT19_B, num_units: 4}

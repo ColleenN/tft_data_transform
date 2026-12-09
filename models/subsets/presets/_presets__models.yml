@@ -7,6 +7,20 @@ models:
       emblem, or exactly two on emblem-granter boards (has_emblem_granter:
       Smeech, or a trait's late emblem reward), counting one as the
       granter's.
+  - name: preset_no_emblems
+    description: Boards holding no emblems, emblem-granter boards included.
+  - name: preset_granter_one_emblem
+    description: >
+      Emblem-granter boards (has_emblem_granter) holding exactly one emblem,
+      likely the granter's own.
+  - name: preset_one_emblem_no_granter
+    description: Boards without an emblem granter holding exactly one emblem.
+  - name: preset_granter_two_emblems
+    description: Emblem-granter boards holding exactly two emblems.
+  - name: preset_other_emblems
+    description: >
+      Every board with emblems that the other emblem presets leave out: two
+      or more emblems without a granter, three or more with one.
   - name: preset_lobby_three_emblems
     description: >
       Every board in lobbies where each board, AFK-suspected ones and early
@@ -48,6 +62,21 @@ unit_tests:
       rows:
         - {match_id: M1, puuid: a}
         - {match_id: M1, puuid: e}
+
+  - name: preset_other_emblems_past_granter_allowance
+    model: preset_other_emblems
+    given:
+      - input: ref('comp_board_inputs')
+        rows:
+          - {match_id: M1, puuid: a, emblems: 1, has_emblem_granter: false}
+          - {match_id: M1, puuid: b, emblems: 2, has_emblem_granter: false}
+          - {match_id: M1, puuid: c, emblems: 2, has_emblem_granter: true}
+          - {match_id: M1, puuid: d, emblems: 3, has_emblem_granter: true}
+          - {match_id: M1, puuid: e, emblems: 0, has_emblem_granter: true}
+    expect:
+      rows:
+        - {match_id: M1, puuid: b}
+        - {match_id: M1, puuid: d}
 
   - name: preset_lobby_three_emblems_needs_every_board
     model: preset_lobby_three_emblems

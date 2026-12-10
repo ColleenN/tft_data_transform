@@ -75,13 +75,14 @@ unit_tests:
         rows:
           - {match_id: NA1_1, puuid: p}
       - input: ref('unique_matches')
-        rows:
-          - {match_id: NA1_1, tft_set_number: 19, info: '{"participants": [{"puuid": "p"}]}'}
-          - {match_id: NA1_2, tft_set_number: 19, info: '{"participants": [{"puuid": "p"}, {"puuid": "q"}]}'}
-          - {match_id: NA1_3, tft_set_number: 19, info: '{"participants": [{"puuid": "p"}]}'}
-          - {match_id: NA1_4, tft_set_number: 18, info: '{"participants": [{"puuid": "p"}]}'}
-          - {match_id: NA1_5, tft_set_number: 19, info: '{"participants": [{"puuid": "p"}]}'}
-          - {match_id: PBE1_1, tft_set_number: 19, info: '{"participants": [{"puuid": "p"}]}'}
+        format: sql
+        rows: |
+          SELECT 'NA1_1' AS match_id, 19 AS tft_set_number, PARSE_JSON('{"participants": [{"puuid": "p"}]}') AS info
+          UNION ALL SELECT 'NA1_2', 19, PARSE_JSON('{"participants": [{"puuid": "p"}, {"puuid": "q"}]}')
+          UNION ALL SELECT 'NA1_3', 19, PARSE_JSON('{"participants": [{"puuid": "p"}]}')
+          UNION ALL SELECT 'NA1_4', 18, PARSE_JSON('{"participants": [{"puuid": "p"}]}')
+          UNION ALL SELECT 'NA1_5', 19, PARSE_JSON('{"participants": [{"puuid": "p"}]}')
+          UNION ALL SELECT 'PBE1_1', 19, PARSE_JSON('{"participants": [{"puuid": "p"}]}')
       - input: ref('match_reference_snapshots')
         rows:
           - {match_id: NA1_1, channel: live, base_patch: "19.2"}
@@ -108,9 +109,10 @@ unit_tests:
         rows:
           - {match_id: NA1_1, puuid: p}
       - input: ref('unpacked_boards')
-        rows:
-          - {match_id: NA1_1, puuid: p, tft_set_number: 19, unit_list: '[{"character_id": "TFT19_A", "tier": 1}]'}
-          - {match_id: NA1_2, puuid: p, tft_set_number: 19, unit_list: '[{"character_id": "TFT19_B", "tier": 2}]'}
+        format: sql
+        rows: |
+          SELECT 'NA1_1' AS match_id, 'p' AS puuid, 19 AS tft_set_number, PARSE_JSON('[{"character_id": "TFT19_A", "tier": 1}]') AS unit_list
+          UNION ALL SELECT 'NA1_2', 'p', 19, PARSE_JSON('[{"character_id": "TFT19_B", "tier": 2}]')
       - input: ref('seed_unit_aliases')
         rows: []
     expect:
@@ -127,9 +129,10 @@ unit_tests:
         rows:
           - {match_id: NA1_1, puuid: p}
       - input: ref('unpacked_units')
-        rows:
-          - {match_id: NA1_1, puuid: p, character_id: TFT19_A, tier: 1, unit_instance_index: 1, item_list: '["X"]'}
-          - {match_id: NA1_2, puuid: p, character_id: TFT19_B, tier: 2, unit_instance_index: 1, item_list: '["Y", "Y"]'}
+        format: sql
+        rows: |
+          SELECT 'NA1_1' AS match_id, 'p' AS puuid, 'TFT19_A' AS character_id, 1 AS tier, 1 AS unit_instance_index, PARSE_JSON('["X"]') AS item_list
+          UNION ALL SELECT 'NA1_2', 'p', 'TFT19_B', 2, 1, PARSE_JSON('["Y", "Y"]')
     expect:
       rows:
         - {match_id: NA1_2, item_api_name: Y, item_instance_index: 1}
@@ -145,9 +148,10 @@ unit_tests:
         rows:
           - {match_id: NA1_1, puuid: p}
       - input: ref('unpacked_boards')
-        rows:
-          - {match_id: NA1_1, puuid: p, trait_list: '[{"name": "TFT19_A", "num_units": 2, "tier_current": 1}]'}
-          - {match_id: NA1_2, puuid: p, trait_list: '[{"name": "TFT19_B", "num_units": 4, "tier_current": 2}]'}
+        format: sql
+        rows: |
+          SELECT 'NA1_1' AS match_id, 'p' AS puuid, PARSE_JSON('[{"name": "TFT19_A", "num_units": 2, "tier_current": 1}]') AS trait_list
+          UNION ALL SELECT 'NA1_2', 'p', PARSE_JSON('[{"name": "TFT19_B", "num_units": 4, "tier_current": 2}]')
     expect:
       rows:
         - {match_id: NA1_2, name: TFT19_B, num_units: 4}

@@ -32,8 +32,11 @@ models:
       taken out at its own coefficient. Only the board's own count of the
       category is left in, so comparing holders of an item with boards
       holding none measures what receiving that item did. item_api_name is
-      the item held, null for none. Emblem rows leave out emblem-granter
-      boards. Radiant rows leave out lobbies where every player eliminated
+      the item held, null for none. Emblem rows count only emblems the
+      board chose (board_emblem_sources): emblems a granter could have
+      handed out are taken out at the emblem coefficient, and boards with
+      more than one chosen emblem, or ambiguous sources, are left out.
+      Radiant rows leave out lobbies where every player eliminated
       after var('radiant_lobby_gift_after') (3-5) holds a radiant, since the
       lobby was handed them. Boards in groups too small for placement_regression aren't
       here.
@@ -126,6 +129,8 @@ unit_tests:
       - input: ref('board_category_items')
         rows:
           - {match_id: M1, puuid: a, category: artifact, item_api_name: ARTIFACT_A}
+      - input: ref('board_emblem_sources')
+        rows: []
       - input: ref('seed_round_schedule')
         rows: []
     expect:
@@ -232,6 +237,8 @@ unit_tests:
           - {match_id: M1, puuid: a, category: radiant, item_api_name: RADIANT_A}
           - {match_id: M1, puuid: b, category: radiant, item_api_name: RADIANT_B}
           - {match_id: M2, puuid: c, category: radiant, item_api_name: RADIANT_A}
+      - input: ref('board_emblem_sources')
+        rows: []
       - input: ref('seed_round_schedule')
         rows:
           - {set_num: 19, round_num: 16, round_label: 3-5}
@@ -247,3 +254,68 @@ unit_tests:
         - {match_id: M2, puuid: d, category: emblem}
         - {match_id: M2, puuid: c, category: radiant}
         - {match_id: M2, puuid: d, category: radiant}
+
+  - name: board_item_partials_chosen_emblems_only
+    model: board_item_partials
+    overrides:
+      vars:
+        regression_min_cell_boards: 1
+    given:
+      # granter boards: g1 chose E1 and holds one emblem its granter could have
+      # given, g2 holds only a possibly granted one, g3 chose two (left out)
+      - input: ref('board_resource_z_scores')
+        rows:
+          - {match_id: M1, puuid: g1, tft_set_number: 19, channel: live, patch: "19.1d", baseline_round: 30, afk_suspected: false, resource: board_gold_mean, value: 100.0}
+          - {match_id: M1, puuid: g2, tft_set_number: 19, channel: live, patch: "19.1d", baseline_round: 30, afk_suspected: false, resource: board_gold_mean, value: 100.0}
+          - {match_id: M1, puuid: g3, tft_set_number: 19, channel: live, patch: "19.1d", baseline_round: 30, afk_suspected: false, resource: board_gold_mean, value: 100.0}
+      - input: ref('board_cores')
+        rows:
+          - {match_id: M1, puuid: g1, leveling_pattern: fast_8}
+          - {match_id: M1, puuid: g2, leveling_pattern: fast_8}
+          - {match_id: M1, puuid: g3, leveling_pattern: fast_8}
+      - input: ref('seed_annotated_boards')
+        rows:
+          - {match_id: M1, puuid: g1, placement: 1}
+          - {match_id: M1, puuid: g2, placement: 3}
+          - {match_id: M1, puuid: g3, placement: 5}
+      - input: ref('board_item_categories')
+        rows:
+          - {match_id: M1, puuid: g1, has_emblem_granter: true, craftables: 0, emblems: 2, radiants: 0, artifacts: 0, emblems_vs_lobby: 0.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
+          - {match_id: M1, puuid: g2, has_emblem_granter: true, craftables: 0, emblems: 1, radiants: 0, artifacts: 0, emblems_vs_lobby: 0.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
+          - {match_id: M1, puuid: g3, has_emblem_granter: true, craftables: 0, emblems: 3, radiants: 0, artifacts: 0, emblems_vs_lobby: 0.0, radiants_vs_lobby: 0.0, artifacts_vs_lobby: 0.0, tactician_items_vs_lobby: 0.0, support_items_vs_lobby: 0.0}
+      - input: ref('placement_regression')
+        rows:
+          - {tft_set_number: 19, channel: live, patch: "19.1d", leveling_pattern: fast_8, has_emblem_granter: true, term: board_gold, coefficient: 0.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1d", leveling_pattern: fast_8, has_emblem_granter: true, term: craftables, coefficient: 0.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1d", leveling_pattern: fast_8, has_emblem_granter: true, term: emblems_vs_lobby, coefficient: -0.5}
+          - {tft_set_number: 19, channel: live, patch: "19.1d", leveling_pattern: fast_8, has_emblem_granter: true, term: radiants_vs_lobby, coefficient: 0.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1d", leveling_pattern: fast_8, has_emblem_granter: true, term: artifacts_vs_lobby, coefficient: 0.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1d", leveling_pattern: fast_8, has_emblem_granter: true, term: tactician_items_vs_lobby, coefficient: 0.0}
+          - {tft_set_number: 19, channel: live, patch: "19.1d", leveling_pattern: fast_8, has_emblem_granter: true, term: support_items_vs_lobby, coefficient: 0.0}
+      - input: ref('board_families')
+        rows:
+          - {match_id: M1, puuid: g1, family: F}
+          - {match_id: M1, puuid: g2, family: F}
+          - {match_id: M1, puuid: g3, family: F}
+      - input: ref('board_category_items')
+        rows: []
+      - input: ref('board_emblem_sources')
+        rows:
+          - {match_id: M1, puuid: g1, emblems: 2, possibly_granted_emblems: 1, chosen_emblems: 1, chosen_emblem_api_name: E1, sources_ambiguous: false}
+          - {match_id: M1, puuid: g2, emblems: 1, possibly_granted_emblems: 1, chosen_emblems: 0, chosen_emblem_api_name: null, sources_ambiguous: false}
+          - {match_id: M1, puuid: g3, emblems: 3, possibly_granted_emblems: 1, chosen_emblems: 2, chosen_emblem_api_name: null, sources_ambiguous: false}
+      - input: ref('seed_round_schedule')
+        rows: []
+    expect:
+      # demeaned: placement -2/0/+2, emblems 0/-1/+1. Emblem rows add back
+      # -0.5 * emblems and take out -0.5 per possibly granted emblem:
+      # g1 -2 + 0 + 0.5 = -1.5, g2 0 + 0.5 + 0.5 = 1.0
+      rows:
+        - {match_id: M1, puuid: g1, category: emblem, item_api_name: E1, partial_placement: -1.5}
+        - {match_id: M1, puuid: g2, category: emblem, item_api_name: null, partial_placement: 1.0}
+        - {match_id: M1, puuid: g1, category: artifact, item_api_name: null, partial_placement: -2.0}
+        - {match_id: M1, puuid: g2, category: artifact, item_api_name: null, partial_placement: 0.0}
+        - {match_id: M1, puuid: g3, category: artifact, item_api_name: null, partial_placement: 2.0}
+        - {match_id: M1, puuid: g1, category: radiant, item_api_name: null, partial_placement: -2.0}
+        - {match_id: M1, puuid: g2, category: radiant, item_api_name: null, partial_placement: 0.0}
+        - {match_id: M1, puuid: g3, category: radiant, item_api_name: null, partial_placement: 2.0}

@@ -91,6 +91,17 @@ seeds:
         api_name: string
         hero_role: string
         note: string
+    seed_collab_groups:
+      +column_types:
+        set_num: int64
+        group_id: int64
+        group_api_name: string
+        variation: string
+    seed_collab_group_members:
+      +column_types:
+        set_num: int64
+        group_id: int64
+        api_name: string
     seed_unit_aliases:
       +column_types:
         set_num: int64

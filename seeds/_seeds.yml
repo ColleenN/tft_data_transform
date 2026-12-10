@@ -126,3 +126,37 @@ seeds:
       - dbt_utils.unique_combination_of_columns:
           arguments:
             combination_of_columns: [set_num, match_character_id]
+
+  - name: seed_collab_groups
+    description: >
+      Collab trait groups, per set. Collab turns on for the units of one
+      group at a time: a board counts the members of a group it fields, plus
+      Sona, who has Collab herself. group_id is an arbitrary key for joining
+      to seed_collab_group_members; group_api_name is the client's name for
+      the group, and variation its normal or experimental tag.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [set_num, group_id]
+    columns:
+      - name: variation
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['normal', 'experimental']
+
+  - name: seed_collab_group_members
+    description: >
+      The units in each Collab group (seed_collab_groups), by reference
+      api_name. A unit can be in several groups.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [set_num, group_id, api_name]
+    columns:
+      - name: group_id
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('seed_collab_groups')
+                field: group_id

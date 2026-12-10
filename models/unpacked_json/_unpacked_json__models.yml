@@ -43,6 +43,9 @@ unit_tests:
 
   - name: unpacked_units_aliases
     model: unpacked_units
+    overrides:
+      macros:
+        is_incremental: false
     given:
       - input: ref('unpacked_boards')
         format: sql

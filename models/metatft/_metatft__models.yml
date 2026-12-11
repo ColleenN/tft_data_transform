@@ -206,6 +206,43 @@ models:
           arguments:
             combination_of_columns: [channel, clustering_id, from_stage, from_cluster, to_stage, to_cluster, leveling_pattern, family]
 
+  - name: metatft_opener_families
+    description: >
+      MetaTFT comps (stages in var('metatft_opener_stages'), the stage 2
+      openers) grouped into families named after the unit holding their
+      items. items_per_board counts every item MetaTFT lists on a unit,
+      components included, over the comp's matchups, among its top
+      var('metatft_opener_top_holders') (3) holders. The family is the top
+      carry, unless a tank holds more than var('metatft_opener_tank_ratio')
+      (1.2) times as much. Hero-augment units (set_hero_augment_units) count as
+      a carry only past that same ratio over the best regular carry, and as a
+      tank otherwise. When other carries are within
+      var('metatft_opener_carry_tie') (0.8) of the top one, or the tank within
+      the ratio of it, assignment is tiebreak: the candidate whose clear comps
+      in the same clustering and stage share the most of this comp's other
+      holders wins. With none shared it is top_holder, and the top carry wins.
+      Comps with no item data have no row.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [channel, clustering_id, stage, cluster]
+    columns:
+      - name: family_character_id
+        description: The family's unit, resolved through seed_unit_aliases like metatft_comp_unit_shares'.
+        data_tests: [not_null]
+      - name: family_role
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['carry', 'tank']
+      - name: assignment
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['clear', 'tiebreak', 'top_holder']
+      - name: candidate_character_ids
+        description: Every unit the comp could have been grouped under, carries first.
+
 unit_tests:
   - name: metatft_latest_overview_newest_copy_per_clustering
     model: metatft_latest_overview
@@ -597,3 +634,61 @@ unit_tests:
         - {to_stage: 5, to_cluster: x, probability: 0.5, final_place_avg: 3.0, family: G, num_matched_families: 2}
         - {to_stage: 5, to_cluster: z, probability: 0.2, final_place_avg: 5.0, family: null, num_matched_families: 0}
         - {to_stage: 4, to_cluster: "-1", probability: 0.3, final_place_avg: 7.5, family: null, num_matched_families: 0}
+
+  - name: metatft_opener_families_groups_by_item_holder
+    model: metatft_opener_families
+    given:
+      - input: ref('metatft_comps')
+        rows:
+          - {channel: live, clustering_id: 1, stage: 2, cluster: a, set_number: 19, matchup_count: 100}
+          - {channel: live, clustering_id: 1, stage: 2, cluster: b, set_number: 19, matchup_count: 100}
+          - {channel: live, clustering_id: 1, stage: 2, cluster: c, set_number: 19, matchup_count: 100}
+          - {channel: live, clustering_id: 1, stage: 2, cluster: d, set_number: 19, matchup_count: 100}
+          - {channel: live, clustering_id: 1, stage: 2, cluster: e, set_number: 19, matchup_count: 100}
+          - {channel: live, clustering_id: 1, stage: 3, cluster: a, set_number: 19, matchup_count: 100}
+      - input: ref('metatft_comp_unit_items')
+        rows:
+          # a hero that holds less than the carry acts as the tank
+          - {channel: live, clustering_id: 1, stage: 2, cluster: a, character_id: GNAR, item_api_name: SWORD, matchup_count: 80}
+          - {channel: live, clustering_id: 1, stage: 2, cluster: a, character_id: OLAF, item_api_name: VEST, matchup_count: 30}
+          - {channel: live, clustering_id: 1, stage: 2, cluster: a, character_id: TARIC, item_api_name: VEST, matchup_count: 20}
+          # a tank holding more than 1.2 times the carry takes the family
+          - {channel: live, clustering_id: 1, stage: 2, cluster: b, character_id: NASUS, item_api_name: VEST, matchup_count: 60}
+          - {channel: live, clustering_id: 1, stage: 2, cluster: b, character_id: SAMIRA, item_api_name: SWORD, matchup_count: 40}
+          # a close call goes to the candidate whose clear comps share its holders
+          - {channel: live, clustering_id: 1, stage: 2, cluster: c, character_id: NASUS, item_api_name: VEST, matchup_count: 49}
+          - {channel: live, clustering_id: 1, stage: 2, cluster: c, character_id: RENATA, item_api_name: ROD, matchup_count: 47}
+          - {channel: live, clustering_id: 1, stage: 2, cluster: c, character_id: SAMIRA, item_api_name: SWORD, matchup_count: 19}
+          # with nothing shared, the top carry
+          - {channel: live, clustering_id: 1, stage: 2, cluster: d, character_id: KAYN, item_api_name: SWORD, matchup_count: 25}
+          - {channel: live, clustering_id: 1, stage: 2, cluster: d, character_id: VIEGO, item_api_name: SWORD, matchup_count: 22}
+          # a hero holding well over the best carry is the carry
+          - {channel: live, clustering_id: 1, stage: 2, cluster: e, character_id: RENEKTON, item_api_name: SWORD, matchup_count: 77}
+          - {channel: live, clustering_id: 1, stage: 2, cluster: e, character_id: ASHE, item_api_name: BOW, matchup_count: 54}
+          - {channel: live, clustering_id: 1, stage: 3, cluster: a, character_id: GNAR, item_api_name: SWORD, matchup_count: 80}
+      - input: ref('set_units')
+        rows:
+          - {set_num: 19, api_name: GNAR, role: DA_Role_AttackFighter}
+          - {set_num: 19, api_name: OLAF, role: DA_Role_AttackTank}
+          - {set_num: 19, api_name: TARIC, role: DA_Role_MagicTank}
+          - {set_num: 19, api_name: NASUS, role: DA_Role_AttackTank}
+          - {set_num: 19, api_name: SAMIRA, role: DA_Role_AttackMarksman}
+          - {set_num: 19, api_name: RENATA, role: DA_Role_MagicCaster}
+          - {set_num: 19, api_name: KAYN, role: DA_Role_AttackAssassin}
+          - {set_num: 19, api_name: VIEGO, role: DA_Role_AttackAssassin}
+          - {set_num: 19, api_name: RENEKTON, role: DA_Role_AttackTank}
+          - {set_num: 19, api_name: ASHE, role: DA_Role_AttackMarksman}
+      - input: ref('set_hero_augment_units')
+        rows:
+          - {set_num: 19, api_name: OLAF}
+          - {set_num: 19, api_name: RENEKTON}
+      - input: ref('seed_unit_aliases')
+        rows:
+          - {set_num: 19, match_character_id: OLD_GNAR, character_id: GNAR}
+    expect:
+      rows:
+        - {stage: 2, cluster: a, family_character_id: GNAR, family_role: carry, assignment: clear}
+        - {stage: 2, cluster: b, family_character_id: NASUS, family_role: tank, assignment: clear}
+        - {stage: 2, cluster: c, family_character_id: NASUS, family_role: tank, assignment: tiebreak}
+        - {stage: 2, cluster: d, family_character_id: KAYN, family_role: carry, assignment: top_holder}
+        - {stage: 2, cluster: e, family_character_id: RENEKTON, family_role: carry, assignment: clear}

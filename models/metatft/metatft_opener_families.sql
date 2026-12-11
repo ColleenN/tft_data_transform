@@ -1,24 +1,22 @@
 -- Groups MetaTFT's early comps (by default the stage 2 openers) into families
--- named after the unit that holds their items. Most openers are a carry, a
+-- named after the carry that holds their items. Most openers are a carry, a
 -- tank, and units that turn on their traits, and the carry is what matters,
--- so a comp's family is its top item-holding carry. Items per board counts
--- every item MetaTFT lists on the unit (components included) over the comp's
--- matchups, among the comp's top var('metatft_opener_top_holders') holders.
+-- so a comp's family is its top item-holding carry, however many items its
+-- tanks hold. Items per board counts every item MetaTFT lists on the unit
+-- (components included) over the comp's matchups.
 --
--- Hero-augment units count as the carry only when they hold more than
--- var('metatft_opener_tank_ratio') times what the best regular carry holds,
--- and as a tank otherwise: MetaTFT doesn't say which boards took the augment.
--- A tank takes the family when it holds more than that ratio times the top
--- carry. Close calls, carries within var('metatft_opener_carry_tie') of the
--- top carry and a tank within the ratio of it, are settled by the comp's
--- other holders: the candidate whose clear-cut comps in the same clustering
--- and stage share the most of them wins, and with none shared, the top carry.
--- Comps with no item data are left out.
+-- Tanks and hero-augment units, which are the tank forms of their champions,
+-- only name the family when no carry holds at least
+-- var('metatft_opener_min_carry_items') items per board. Close calls, carries
+-- within var('metatft_opener_carry_tie') of the top carry, are settled by the
+-- comp's other holders: the candidate whose clear-cut comps in the same
+-- clustering and stage share the most of them wins, and with none shared, the
+-- top carry. Comps with no item data are left out.
 
 {% set comp_keys = ['channel', 'clustering_id', 'stage', 'cluster'] %}
 {% set keys = comp_keys | join(', ') %}
 {% set stages = var('metatft_opener_stages', [2]) %}
-{% set tank_ratio = var('metatft_opener_tank_ratio', 1.2) %}
+{% set min_carry_items = var('metatft_opener_min_carry_items', 0.05) %}
 
 WITH unit_roles AS (
     SELECT
@@ -52,11 +50,10 @@ unit_items AS (
         comps.set_number, COALESCE(aliases.character_id, items.character_id)
 ),
 
-holders AS (
+acting AS (
     SELECT
         unit_items.*,
-        IFNULL(unit_roles.is_tank_role, FALSE) AND hero_units.character_id IS NULL AS is_plain_tank,
-        hero_units.character_id IS NOT NULL AS is_hero
+        IFNULL(unit_roles.is_tank_role, FALSE) OR hero_units.character_id IS NOT NULL AS acts_as_tank
     FROM            unit_items
         LEFT JOIN   unit_roles
             ON unit_roles.set_num = unit_items.set_number
@@ -64,22 +61,7 @@ holders AS (
         LEFT JOIN   hero_units
             ON hero_units.set_num = unit_items.set_number
             AND hero_units.character_id = unit_items.character_id
-    QUALIFY ROW_NUMBER() OVER (
-        PARTITION BY {% for key in comp_keys %}unit_items.{{ key }}{{ ', ' if not loop.last }}{% endfor %}
-        ORDER BY unit_items.items_per_board DESC, unit_items.character_id
-    ) <= {{ var('metatft_opener_top_holders', 3) }}
-),
-
-acting AS (
-    SELECT
-        holders.*,
-        CASE
-            WHEN is_hero THEN NOT items_per_board > {{ tank_ratio }} * MAX(
-                IF(NOT is_plain_tank AND NOT is_hero, items_per_board, 0)
-            ) OVER (PARTITION BY {{ keys }})
-            ELSE is_plain_tank
-        END AS acts_as_tank
-    FROM holders
+    WHERE unit_items.items_per_board >= {{ min_carry_items }}
 ),
 
 leads AS (
@@ -97,15 +79,12 @@ candidates AS (
     SELECT acting.*
     FROM            acting
         INNER JOIN  leads USING ({{ keys }})
-    WHERE CASE
-        WHEN leads.carry_character_id IS NULL
-            OR leads.tank_items_per_board > {{ tank_ratio }} * leads.carry_items_per_board
-            THEN acting.character_id = leads.tank_character_id
-        WHEN NOT acting.acts_as_tank
-            THEN acting.items_per_board >= {{ var('metatft_opener_carry_tie', 0.8) }} * leads.carry_items_per_board
-        ELSE acting.character_id = leads.tank_character_id
-            AND leads.tank_items_per_board * {{ tank_ratio }} >= leads.carry_items_per_board
-    END
+    WHERE IF(
+        leads.carry_character_id IS NULL,
+        acting.character_id = leads.tank_character_id,
+        NOT acting.acts_as_tank
+            AND acting.items_per_board >= {{ var('metatft_opener_carry_tie', 0.8) }} * leads.carry_items_per_board
+    )
 ),
 
 candidate_counts AS (

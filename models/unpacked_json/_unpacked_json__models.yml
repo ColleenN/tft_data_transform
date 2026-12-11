@@ -43,6 +43,9 @@ unit_tests:
 
   - name: unpacked_units_aliases
     model: unpacked_units
+    overrides:
+      macros:
+        is_incremental: false
     given:
       - input: ref('unpacked_boards')
         format: sql
@@ -60,3 +63,95 @@ unit_tests:
         - {match_id: PBE1_1, character_id: DA_AHRI19, tier: 2}
         - {match_id: PBE1_1, character_id: DA_JINX19, tier: 1}
         - {match_id: NA1_1, character_id: DA_19_AHRI, tier: 1}
+
+  - name: unpacked_boards_every_patch_new_matches_only
+    model: unpacked_boards
+    overrides:
+      macros:
+        is_incremental: true
+      vars: {current_set: 19, use_pbe_data: false}
+    given:
+      - input: this
+        rows:
+          - {match_id: NA1_1, puuid: p}
+      - input: ref('unique_matches')
+        format: sql
+        rows: |
+          SELECT 'NA1_1' AS match_id, 19 AS tft_set_number, PARSE_JSON('{"participants": [{"puuid": "p"}]}') AS info
+          UNION ALL SELECT 'NA1_2', 19, PARSE_JSON('{"participants": [{"puuid": "p"}, {"puuid": "q"}]}')
+          UNION ALL SELECT 'NA1_3', 19, PARSE_JSON('{"participants": [{"puuid": "p"}]}')
+          UNION ALL SELECT 'NA1_4', 18, PARSE_JSON('{"participants": [{"puuid": "p"}]}')
+          UNION ALL SELECT 'NA1_5', 19, PARSE_JSON('{"participants": [{"puuid": "p"}]}')
+          UNION ALL SELECT 'PBE1_1', 19, PARSE_JSON('{"participants": [{"puuid": "p"}]}')
+      - input: ref('match_reference_snapshots')
+        rows:
+          - {match_id: NA1_1, channel: live, base_patch: "19.2"}
+          - {match_id: NA1_2, channel: live, base_patch: "19.2"}
+          # an older patch still gets unpacked
+          - {match_id: NA1_3, channel: live, base_patch: "19.1"}
+          - {match_id: NA1_4, channel: live, base_patch: "18.6"}
+          # waits until its build maps to a patch
+          - {match_id: NA1_5, channel: live, base_patch: null}
+          - {match_id: PBE1_1, channel: pbe, base_patch: "19.2"}
+    expect:
+      rows:
+        - {match_id: NA1_2, puuid: p}
+        - {match_id: NA1_2, puuid: q}
+        - {match_id: NA1_3, puuid: p}
+
+  - name: unpacked_units_new_matches_only
+    model: unpacked_units
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: this
+        rows:
+          - {match_id: NA1_1, puuid: p}
+      - input: ref('unpacked_boards')
+        format: sql
+        rows: |
+          SELECT 'NA1_1' AS match_id, 'p' AS puuid, 19 AS tft_set_number, PARSE_JSON('[{"character_id": "TFT19_A", "tier": 1}]') AS unit_list
+          UNION ALL SELECT 'NA1_2', 'p', 19, PARSE_JSON('[{"character_id": "TFT19_B", "tier": 2}]')
+      - input: ref('seed_unit_aliases')
+        rows: []
+    expect:
+      rows:
+        - {match_id: NA1_2, character_id: TFT19_B, tier: 2}
+
+  - name: unpacked_unit_items_new_matches_only
+    model: unpacked_unit_items
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: this
+        rows:
+          - {match_id: NA1_1, puuid: p}
+      - input: ref('unpacked_units')
+        format: sql
+        rows: |
+          SELECT 'NA1_1' AS match_id, 'p' AS puuid, 'TFT19_A' AS character_id, 1 AS tier, 1 AS unit_instance_index, PARSE_JSON('["X"]') AS item_list
+          UNION ALL SELECT 'NA1_2', 'p', 'TFT19_B', 2, 1, PARSE_JSON('["Y", "Y"]')
+    expect:
+      rows:
+        - {match_id: NA1_2, item_api_name: Y, item_instance_index: 1}
+        - {match_id: NA1_2, item_api_name: Y, item_instance_index: 2}
+
+  - name: unpacked_traits_new_matches_only
+    model: unpacked_traits
+    overrides:
+      macros:
+        is_incremental: true
+    given:
+      - input: this
+        rows:
+          - {match_id: NA1_1, puuid: p}
+      - input: ref('unpacked_boards')
+        format: sql
+        rows: |
+          SELECT 'NA1_1' AS match_id, 'p' AS puuid, PARSE_JSON('[{"name": "TFT19_A", "num_units": 2, "tier_current": 1}]') AS trait_list
+          UNION ALL SELECT 'NA1_2', 'p', PARSE_JSON('[{"name": "TFT19_B", "num_units": 4, "tier_current": 2}]')
+    expect:
+      rows:
+        - {match_id: NA1_2, name: TFT19_B, num_units: 4}

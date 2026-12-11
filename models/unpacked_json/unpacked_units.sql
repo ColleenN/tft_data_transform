@@ -1,3 +1,5 @@
+{{ config(materialized='incremental', full_refresh=var('rebuild_unpacked', false)) }}
+
 -- Match records sometimes name a unit differently from the reference data
 -- (seed_unit_aliases), so units are reported under the reference name.
 WITH initial AS
@@ -10,6 +12,9 @@ WITH initial AS
         unit_position
     FROM    {{ ref('unpacked_boards') }} AS boards, 
             UNNEST(JSON_EXTRACT_ARRAY(unit_list, "$.")) AS units WITH OFFSET AS unit_position
+    {% if is_incremental() %}
+    WHERE boards.match_id NOT IN (SELECT match_id FROM {{ this }})
+    {% endif %}
 ),
 
 resolved AS
